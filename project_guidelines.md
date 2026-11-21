@@ -388,3 +388,24 @@ Dado que el orquestador depende de múltiples APIs externas, implementa patrones
     - **Aviso Beta minimizable:** botón con `aria-expanded` y `aria-controls`. Al minimizar queda el título, que es
       también la descripción accesible del buscador. Arranca abierto y se recuerda en el navegador
       (`useSyncExternalStore`, siempre abierto en el servidor, en memoria si no hay almacenamiento).
+25. **Error Boundary en Safari y frontera de datos (2026-11-21):**
+    - **Causa:** `client_errors` de producción registró siempre `Can't find variable: requestIdleCallback` en
+      `/runs/...`. `TripPlanner.tsx` precargaba el checkout con `requestIdleCallback`, que Safari (macOS e iOS) no
+      implementa: el efecto lanzaba al montar el resultado y React mostraba el Error Boundary. El problema venía de antes
+      (`4f07d38`); apareció en la prueba de usabilidad porque la persona usó Safari, y los E2E corren solo en Chromium.
+      Mismo tipo de falla en `lib/runs.ts`: `AbortSignal.any` no existe antes de Safari 17.4, y crear la búsqueda
+      terminaba en un falso "No pudimos conectarnos".
+    - **Arreglo:** `lib/browser.ts` (`onIdle`, `anySignal`) usa la API nativa si existe y, si no, un equivalente. Una
+      regla de ESLint prohíbe llamarlas directo fuera de ese archivo. `e2e/safari.spec.ts` quita esas APIs antes de
+      cargar la página (Safari actual y anterior a 17.4) y recorre armar el viaje, el resultado y el checkout. Falló
+      antes del arreglo con el mismo Error Boundary.
+    - **Frontera de datos:** las ofertas de vuelo se validan y normalizan con zod al leerlas de `run_offers`
+      (`lib/offers.ts`):
+      - Sin lo imprescindible, se descarta la oferta.
+      - Lo opcional inválido queda `null` (no informado).
+      - Escalas que no coinciden con la cantidad informada no se muestran.
+      - Los campos que no espera el contrato se descartan.
+
+      `fmtDay`, `fmtTime` y `dayOffset` aceptan datos ausentes o inválidos ("fecha no informada", "--:--") en vez de
+      lanzar. El Error Boundary muestra solo un mensaje amigable y, si hay, el código opaco (`digest`); el mensaje
+      técnico va solo a `client_errors`, sin datos del viaje.

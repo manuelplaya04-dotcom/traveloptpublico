@@ -12,17 +12,26 @@ export const isDemoProvider = (provider: string) => provider === "fixture" || pr
 // Un solo formateador por módulo: `toLocaleDateString` con opciones arma uno nuevo en cada llamada (~40 veces más lento),
 // y fmtDay se llama por cada fila de cada calendario y tarjeta.
 const DAY_FORMAT = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-export const fmtDay = (isoDate: string) => DAY_FORMAT.format(new Date(`${isoDate.slice(0, 10)}T00:00:00Z`));
+// Un dato sin fecha (o malformado) muestra "fecha no informada" en vez de lanzar: Intl.format tira RangeError con una
+// fecha inválida y `slice` de undefined, TypeError; dentro de un render eso era el Error Boundary.
+export const MISSING_DATE = "fecha no informada";
+export function fmtDay(isoDate: string | null | undefined): string {
+  const t = typeof isoDate === "string" ? Date.parse(`${isoDate.slice(0, 10)}T00:00:00Z`) : NaN;
+  return Number.isFinite(t) ? DAY_FORMAT.format(t) : MISSING_DATE;
+}
 // Clima de un día para íconos y alertas (mismo umbral que el motor para actividades al aire libre).
 export type WeatherKind = "storm" | "cloud" | "sun";
 export const weatherKind = (rainProb: number, maxRain: number): WeatherKind =>
   rainProb > maxRain ? "storm" : rainProb > 0.3 ? "cloud" : "sun";
 
-export const fmtTime = (iso: string) => iso.slice(11, 16);
+// "HH:MM" de una fecha-hora local del motor; "--:--" si no la tiene.
+export const fmtTime = (iso: string | null | undefined) =>
+  typeof iso === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso) ? iso.slice(11, 16) : "--:--";
 
 // Días de calendario entre salida y llegada, en horas locales: +1 si llega al día siguiente, +2 si salta un día (Los
 // Ángeles → Sídney), −1 si llega "el día anterior" por la línea de cambio de fecha. 0 si alguna fecha no es válida.
-export function dayOffset(departAt: string, arriveAt: string): number {
+export function dayOffset(departAt: string | null | undefined, arriveAt: string | null | undefined): number {
+  if (typeof departAt !== "string" || typeof arriveAt !== "string") return 0;
   const diff = Date.parse(`${arriveAt.slice(0, 10)}T00:00:00Z`) - Date.parse(`${departAt.slice(0, 10)}T00:00:00Z`);
   return Number.isFinite(diff) ? Math.round(diff / 86_400_000) : 0;
 }

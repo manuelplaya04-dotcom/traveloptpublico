@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { tripRequestSchema, type TripRequest } from "@/lib/contracts";
+import { parseFlightOffers } from "@/lib/offers";
 import { createClient } from "@/lib/supabase/client";
 import type { ActivityOfferRow, FlightOffer, TransportQuote, WeatherDay } from "@/lib/types";
 
@@ -31,7 +32,8 @@ export function useRunData(runId: string) {
       const req = tripRequestSchema.safeParse(payload);
       if (!req.success || offers.error) return setError("No pudimos cargar las opciones de esta corrida.");
       const of = <T,>(kind: string) => (offers.data ?? []).filter((r) => r.kind === kind).map((r) => r.payload as T);
-      setData({ req: req.data, flights: of<FlightOffer>("flights"), weather: of<WeatherDay>("weather"),
+      // Vuelos validados y normalizados en la frontera (lib/offers.ts): un payload viejo o incompleto no rompe la vista.
+      setData({ req: req.data, flights: parseFlightOffers(of<unknown>("flights")), weather: of<WeatherDay>("weather"),
         transport: of<TransportQuote>("transport"), activities: of<ActivityOfferRow>("activities") });
     });
     return () => ctl.abort();

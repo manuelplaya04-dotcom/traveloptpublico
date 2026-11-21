@@ -1,5 +1,6 @@
 // Crear una corrida desde el navegador (onboarding y reordenamiento de ciudades).
 import { ZodError } from "zod";
+import { anySignal } from "@/lib/browser";
 import type { TripRequest } from "@/lib/contracts";
 import { ensureSession } from "@/lib/supabase/client";
 import { CAPTCHA_ERROR } from "@/lib/turnstile";
@@ -43,7 +44,8 @@ export async function createRun(req: TripRequest, signal?: AbortSignal): Promise
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(req),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(CREATE_RUN_TIMEOUT_MS)]) : AbortSignal.timeout(CREATE_RUN_TIMEOUT_MS),
+      // anySignal: AbortSignal.any no existe en Safari anterior a la 17.4 (ahí fallaba como "sin conexión").
+      signal: signal ? anySignal([signal, AbortSignal.timeout(CREATE_RUN_TIMEOUT_MS)]) : AbortSignal.timeout(CREATE_RUN_TIMEOUT_MS),
     });
   } catch (e) {
     if (e instanceof DOMException && e.name === "TimeoutError") throw fail("timeout");

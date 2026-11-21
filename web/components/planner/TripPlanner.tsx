@@ -17,6 +17,7 @@ import RetryAlert from "@/components/ui/RetryAlert";
 import type { Pick } from "@/lib/cart";
 import { cityByCode } from "@/lib/cities";
 import { onMapFocus } from "@/lib/mapFocus";
+import { onIdle } from "@/lib/browser";
 import { usePrintMode } from "@/hooks/usePrintMode";
 import { useRunData, type RunData } from "@/hooks/useRunData";
 import { legOptions, legsFor } from "@/lib/flights";
@@ -69,11 +70,9 @@ function Steps({ runId, rank, best, data, children }: {
   const top = useRef<HTMLDivElement>(null);
   const { printing, print } = usePrintMode();
   // El checkout (calendario + costos + links) es la versión en papel: se precarga cuando el navegador está libre para
-  // que Ctrl+P lo tenga listo, sin sumarlo a la carga inicial.
-  useEffect(() => {
-    const id = requestIdleCallback(() => void import("@/components/checkout/Checkout"));
-    return () => cancelIdleCallback(id);
-  }, []);
+  // que Ctrl+P lo tenga listo, sin sumarlo a la carga inicial. `onIdle` y no requestIdleCallback directo: Safari no lo
+  // tiene, y llamarlo acá rompía la página de resultados (Error Boundary).
+  useEffect(() => onIdle(() => void import("@/components/checkout/Checkout")), []);
   // Derivados de la corrida: se calculan una vez por combinación de fechas, no en cada cambio de paso.
   const on = data.req.services;
   // Sin vuelos cotizados no hay tramos que elegir: el viaje arranca en el primer destino.
