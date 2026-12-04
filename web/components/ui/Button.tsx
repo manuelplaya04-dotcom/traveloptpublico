@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentPropsWithRef } from "react";
 
 type Variant = "primary" | "secondary" | "ghost";
 type Size = "md" | "lg" | "xl";
@@ -15,7 +15,7 @@ const SIZES: Record<Size, string> = {
 };
 
 export default function Button({ variant = "primary", size = "md", className = "", ...props }:
-  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) {
+  ComponentPropsWithRef<"button"> & { variant?: Variant; size?: Size }) { // React 19: `ref` llega como prop
   return (
     <button
       type="button"

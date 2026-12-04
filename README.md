@@ -179,7 +179,10 @@ precios reales: `DEFAULT_MODE=hybrid` y `SERPAPI_API_KEY`.
 ```bash
 cd engine && uv run pytest -q          # motor (incluye el caso golden)
 cd web && npm test                     # unitarios
+curl http://127.0.0.1:8000/healthz     # antes de E2E: tiene que decir "default_mode":"fixture" (no gasta cuota)
 cd web && npx playwright test          # E2E + accesibilidad (requiere motor y Supabase corriendo)
+cd web && npx playwright test --browser=webkit   # motor de Safari (npx playwright install webkit, una vez)
+cd web && npx playwright test e2e/smoke.spec.ts  # flujos principales con la consola limpia
 npx supabase test db                   # pgTAP: RLS y funciones de la base
 uv run --project engine python scripts/gate.py 3   # gate de calidad: tests, ruff, mypy
 ```

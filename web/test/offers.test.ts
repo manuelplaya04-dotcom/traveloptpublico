@@ -56,3 +56,21 @@ describe("frontera de datos: ofertas de vuelo", () => {
     expect([fmtTime(undefined), fmtTime("2027-07-08"), fmtTime("2027-07-08T21:40:00")]).toEqual(["--:--", "--:--", "21:40"]);
   });
 });
+
+describe("frontera de datos: clima, traslados y actividades", () => {
+  const day = { city: "ORL", date: "2027-07-09", tmax_c: 33.5, heavy_rain_prob: 0.2, source: "open_meteo_climatology" };
+  const quote = { id: "t1", provider: "p", city: "ORL", mode: "car_rental", per_day_minor: 5000, per_trip_minor: 0, trips: 0,
+    fixed_minor: 0, tax_bps: 1200, deeplink: null };
+  const act = { id: "a1", provider: "p", city: "ORL", activity_key: "MK", name: "Magic Kingdom", date: "2027-07-09",
+    price_per_pax_minor: 15900, outdoor: true, slots: 2, deeplink: "https://x.example" };
+
+  it("lo válido pasa entero (con campos extra) y lo que haría lanzar al formatear se descarta", async () => {
+    const { parseActivities, parseTransport, parseWeather } = await import("@/lib/offers");
+    expect(parseWeather([{ ...day, extra: 1 }])).toEqual([{ ...day, extra: 1 }]);
+    expect(parseWeather([{ ...day, tmax_c: null }, { ...day, heavy_rain_prob: 1.4 }, { ...day, date: "9/7" },
+      { ...day, tmax_c: Number.NaN }])).toEqual([]);
+    expect(parseTransport([quote, { ...quote, mode: "teleport" }, { ...quote, per_day_minor: -1 }])).toEqual([quote]);
+    expect(parseActivities([act, { ...act, slots: 3 }, { ...act, price_per_pax_minor: "15900" }])).toEqual([act]);
+    expect(parseActivities([{ ...act, deeplink: 42 }])[0].deeplink).toBeNull();
+  });
+});

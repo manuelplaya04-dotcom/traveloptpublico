@@ -38,3 +38,21 @@ for (const [name, before174] of [["Safari actual", false], ["Safari anterior a 1
   expect(errors).toEqual([]);
 });
 }
+
+// Safari no enfoca un botón al hacer clic: al cerrar el <dialog>, el foco volvía al <body> y no al CTA que lo abrió
+// (quien navega con teclado o lector de pantalla perdía su lugar). Se emula evitando el foco en el mousedown.
+test("Safari: al cerrar el formulario el foco vuelve al botón que lo abrió", async ({ page }) => {
+  await page.addInitScript(() => {
+    document.addEventListener("mousedown", (e) => {
+      if ((e.target as Element | null)?.closest("button")) e.preventDefault();
+    }, true);
+  });
+  await skipTours(page);
+  await page.goto("/");
+  const cta = page.getByRole("button", { name: "Armamos tu viaje" });
+  await cta.click();
+  await expect(page.getByRole("dialog", { name: "Armemos tu viaje" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(cta).toBeFocused();
+});

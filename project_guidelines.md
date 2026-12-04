@@ -409,3 +409,44 @@ Dado que el orquestador depende de múltiples APIs externas, implementa patrones
       `fmtDay`, `fmtTime` y `dayOffset` aceptan datos ausentes o inválidos ("fecha no informada", "--:--") en vez de
       lanzar. El Error Boundary muestra solo un mensaje amigable y, si hay, el código opaco (`digest`); el mensaje
       técnico va solo a `client_errors`, sin datos del viaje.
+26. **Auditoría integral y navegadores (2026-12-04):** se corrió la suite E2E completa en Chromium, WebKit (motor de
+    Safari) y Firefox, más un smoke test con la consola limpia. Hallazgos y arreglos en los post-mortems 5 a 7 y 9. Firefox
+    no se pudo ejecutar en esta máquina (`browserType.launch: spawn UNKNOWN`, el sistema bloquea el binario descargado);
+    no se tocó la configuración de seguridad de Windows. El CI sigue en Chromium y la regla de abajo pide WebKit antes de
+    cada release.
+
+---
+
+## Post-mortems y reglas preventivas
+
+Cada falla que llegó a una persona o a un release: qué pasó, por qué, dónde se arregló, qué test la frena y qué regla
+evita que vuelva. **Antes de cerrar una iteración se leen las reglas de esta tabla.**
+
+| # | Fecha | Falla | Causa raíz | Arreglo | Test que la frena |
+|---|---|---|---|---|---|
+| 1 | 2026-11-13 | "Ver en mapa" sin la clase del anillo (E2E rojo) | `className` dentro de `pathOptions`: react-leaflet lo aplica con `setStyle`, que no asigna clases | `CityMap.tsx`: `className` como opción de Leaflet | `golden.spec.ts` (carrusel y mapa) |
+| 2 | 2026-11-19 | "Sale antes de tu hora mínima" sin haberla elegido; se perdían vuelos de madrugada | Un viaje nuevo heredaba la franja 6–23 del caso de ejemplo, invisible y aplicada como filtro duro | Franja opcional (`None`) en motor y contrato; preferencias visibles | `test_time_window.py`, `flight-detail.test.ts`, `usability.spec.ts` |
+| 3 | 2026-11-21 | Error Boundary en la página de resultados (Safari) | `requestIdleCallback` no existe en Safari; lanzaba dentro de un efecto | `lib/browser.ts` (`onIdle`) + regla de ESLint | `safari.spec.ts`, `browser.test.ts` |
+| 4 | 2026-11-21 | Falso "No pudimos conectarnos" al crear la búsqueda (Safari < 17.4) | `AbortSignal.any` no existe; el TypeError se leía como falta de red | `lib/browser.ts` (`anySignal`) + regla de ESLint | `safari.spec.ts`, `browser.test.ts` |
+| 5 | 2026-12-04 | El build de producción no hidrataba en Safari en `http://localhost` | `upgrade-insecure-requests` se decidía por tipo de build; WebKit lo aplica también a localhost (Chrome y Firefox no) | `proxy.ts`: CSP y cookie `Secure` según el protocolo del pedido (`isHttps`) | `proxy.test.ts`, suite E2E en WebKit |
+| 6 | 2026-12-04 | En Safari, al cerrar el formulario el foco iba al `<body>` y no al botón que lo abrió | Safari no enfoca un botón al hacer clic y el `<dialog>` devuelve el foco a lo que estaba enfocado | `OnboardingLauncher.tsx`: foco explícito al CTA al cerrar | `safari.spec.ts` (emula el clic sin foco) |
+| 7 | 2026-12-04 | Datos guardados incompletos o corruptos podían llegar a un componente y lanzar | Itinerarios, clima, traslados, actividades y el pedido de la pantalla de espera se casteaban sin validar | `lib/itineraries.ts`, `lib/offers.ts` y `TripPreview.tsx` con zod; descartan lo inválido | `itineraries.test.ts`, `offers.test.ts` (forma real del motor) |
+| 8 | 2026-11-21 | Se gastaron ~54 búsquedas reales de SerpApi en una corrida de E2E | Al matar `uvicorn --reload` en Windows quedan workers `multiprocessing` con el puerto 8000; seguía un motor en modo `hybrid` | Proceso: matar también los workers y verificar el modo antes de testear | Regla 4 (manual) |
+| 9 | 2026-12-04 | E2E intermitente en WebKit con la suite completa ("el carrito no confía en precios guardados") | Carrera del test, no de la app: inyectaba el storage apenas se veía el total, pero el carrito guarda su estado en un efecto posterior al pintado y, con carga, lo pisaba | `golden.spec.ts`: espera a que la clave del carrito exista en `sessionStorage` antes de inyectar | El mismo test, en la suite completa de WebKit |
+
+**Reglas preventivas:**
+1. **Ningún filtro duro invisible.** Toda restricción que descarta opciones tiene que poder verse y cambiarse en la
+   interfaz, o ser `None` (sin límite). Un default de un caso de prueba no se hereda en un pedido real.
+2. **APIs del navegador por encima del piso de Next (Safari 16.4) solo vía `lib/browser.ts`**, con reemplazo. ESLint
+   prohíbe usarlas directo; si se suma una API nueva, se suma también a la regla.
+3. **Toda lectura de la base pasa por la frontera de validación** (`lib/offers.ts`, `lib/itineraries.ts`,
+   `tripRequestSchema`). Ningún componente castea un payload (`as T`). Los esquemas se prueban contra la forma real que
+   escribe el motor, no contra objetos armados a mano.
+4. **Antes de correr E2E, el motor tiene que estar en modo `fixture`** (`curl /healthz` → `"default_mode":"fixture"`) y el
+   puerto 8000 sin procesos viejos (incluidos los `multiprocessing.spawn`).
+5. **Antes de cada release con cambios de interfaz, la suite E2E corre también en WebKit**
+   (`npx playwright test --browser=webkit`), además del smoke test de consola limpia (`e2e/smoke.spec.ts`).
+6. **Seguridad según el pedido, no según el build:** CSP, cookies y redirecciones se deciden por el protocolo real del
+   pedido. Un build de producción también se sirve en `http://localhost` para probar.
+7. **Foco explícito:** al cerrar un diálogo o un panel, el foco vuelve por código al control que lo abrió. No se depende
+   de la restauración nativa del navegador.

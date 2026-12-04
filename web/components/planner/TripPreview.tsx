@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import RouteMap, { type Stop } from "@/components/planner/RouteMap";
 import { cityByCode, originFor } from "@/lib/cities";
 import { factsFor } from "@/lib/cityFacts";
-import type { TripRequest } from "@/lib/contracts";
+import { tripRequestSchema, type TripRequest } from "@/lib/contracts";
 import { createClient } from "@/lib/supabase/client";
 
 const FACT_MS = 6000;
@@ -20,8 +20,9 @@ export default function TripPreview({ runId }: { runId: string }) {
     const ctl = new AbortController();
     void createClient().from("search_runs").select("trip_requests(payload)").eq("id", runId).abortSignal(ctl.signal).single()
       .then(({ data }) => {
-        const payload = (data?.trip_requests as unknown as { payload: TripRequest } | null)?.payload;
-        if (!ctl.signal.aborted && Array.isArray(payload?.cities)) setReq(payload);
+        // Mismo contrato que el resto de la web: un pedido que no lo cumple no se dibuja (la espera sigue sin vista previa).
+        const parsed = tripRequestSchema.safeParse((data?.trip_requests as { payload?: unknown } | null)?.payload);
+        if (!ctl.signal.aborted && parsed.success) setReq(parsed.data);
       }, () => undefined);
     return () => ctl.abort();
   }, [runId]);

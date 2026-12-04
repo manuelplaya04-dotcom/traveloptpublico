@@ -233,8 +233,11 @@ test("clima: 'Ver más' trae históricos año por año y el pronóstico (Open-Me
 test("seguridad: el carrito no confía en precios guardados en el navegador", async ({ page }) => {
   await goldenRun(page);
   const runId = page.url().split("/").pop();
-  // Esperar a que el carrito se monte y guarde su estado: si no, su guardado inicial pisa el valor inyectado.
+  // Esperar a que el carrito se monte y GUARDE su estado: si no, su guardado inicial pisa el valor inyectado. El total
+  // visible no alcanza (el guardado es un efecto posterior al pintado; en WebKit con carga lo pisaba, post-mortem 9):
+  // la señal es que la clave ya exista en sessionStorage.
   await expect(page.getByTestId("cart-total")).toHaveText("USD 20,083.62", { timeout: 30_000 });
+  await expect.poll(() => page.evaluate((key) => sessionStorage.getItem(key), `travelopt:cart:${runId}:1`)).not.toBeNull();
   // Precio adulterado para F01 (real: 4,900.00) y un alojamiento inexistente.
   await page.evaluate((key) => sessionStorage.setItem(key, JSON.stringify({
     "flight:0": { id: "F01", costMinor: 1, category: "vuelos", label: "x" }, "lodging:ORL": "H999",
@@ -491,7 +494,7 @@ test("release: total en pesos y eventos con degradación elegante (APIs simulada
   await expect(page.getByTestId("city-events")).toHaveCount(0);
 });
 
-test("major release: carruseles, lugares reales, rutas por calle, calendario y link de solo lectura", async ({ page, context }) => {
+test("major release: carruseles, lugares reales, rutas por calle, calendario y link de solo lectura", async ({ page, context, browserName }) => {
   // Fuentes externas simuladas en el borde de la web (Wikidata y OSRM no se tocan desde el test).
   await page.route("**/api/places?*", (r) => r.fulfill({ json: { places: [
     { id: "Q1", name: "Lugar real de prueba", kind: "Museo", outdoor: false, lat: 28.4, lon: -81.5,
@@ -515,7 +518,8 @@ test("major release: carruseles, lugares reales, rutas por calle, calendario y l
   await expect(orl.getByTestId("activity-distance").first()).toContainText("(ruta por calle)");
 
   // Link de solo lectura: lo abre otra persona (otro contexto, sin la sesión) y ve el itinerario.
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // Solo Chromium tiene estos permisos; en WebKit y Firefox el link igual se muestra para copiarlo a mano.
+  if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.getByTestId("share").click();
   const url = await page.getByTestId("share-url").getByRole("link").getAttribute("href");
   expect(url).toMatch(/\/share\/[0-9a-f-]{36}$/);

@@ -1,0 +1,801 @@
+{
+ "rank": 1,
+ "total_minor": 2008362,
+ "within_budget": true,
+ "payload": {
+  "rank": 1,
+  "skeleton_id": "ORL-NYC|2027-07-08|8-4",
+  "order": [
+   "ORL",
+   "NYC"
+  ],
+  "first_checkin": "2027-07-08",
+  "nights": {
+   "ORL": 8,
+   "NYC": 4
+  },
+  "total_minor": 2008362,
+  "within_budget": true,
+  "currency": "USD",
+  "flights": [
+   {
+    "leg": 0,
+    "cost_minor": 465000,
+    "offer": {
+     "kind": "flight",
+     "id": "F02",
+     "provider": "fixture",
+     "origin": "EZE",
+     "destination": "MCO",
+     "depart_at": "2027-07-08T09:00:00",
+     "arrive_at": "2027-07-08T21:40:00",
+     "depart_utc": null,
+     "arrive_utc": null,
+     "duration_min": null,
+     "stops": 1,
+     "carrier": "AA",
+     "segments": null,
+     "layovers": null,
+     "price_per_pax_minor": 89000,
+     "included_bags": 0,
+     "bag_fee_minor": 4000,
+     "bag_fee_known": true,
+     "seats_available": 9,
+     "deeplink": "https://www.google.com/travel/flights?q=Flights%20from%20EZE%20to%20MCO%20on%202027-07-08",
+     "fetched_at": null
+    }
+   },
+   {
+    "leg": 1,
+    "cost_minor": 88500,
+    "offer": {
+     "kind": "flight",
+     "id": "F13",
+     "provider": "fixture",
+     "origin": "MCO",
+     "destination": "LGA",
+     "depart_at": "2027-07-16T09:10:00",
+     "arrive_at": "2027-07-16T11:45:00",
+     "depart_utc": null,
+     "arrive_utc": null,
+     "duration_min": null,
+     "stops": 0,
+     "carrier": "DL",
+     "segments": null,
+     "layovers": null,
+     "price_per_pax_minor": 14200,
+     "included_bags": 0,
+     "bag_fee_minor": 3500,
+     "bag_fee_known": true,
+     "seats_available": 9,
+     "deeplink": "https://www.google.com/travel/flights?q=Flights%20from%20MCO%20to%20LGA%20on%202027-07-16",
+     "fetched_at": null
+    }
+   },
+   {
+    "leg": 2,
+    "cost_minor": 495000,
+    "offer": {
+     "kind": "flight",
+     "id": "F21",
+     "provider": "fixture",
+     "origin": "EWR",
+     "destination": "EZE",
+     "depart_at": "2027-07-20T18:00:00",
+     "arrive_at": "2027-07-21T11:30:00",
+     "depart_utc": null,
+     "arrive_utc": null,
+     "duration_min": null,
+     "stops": 1,
+     "carrier": "CM",
+     "segments": null,
+     "layovers": null,
+     "price_per_pax_minor": 99000,
+     "included_bags": 1,
+     "bag_fee_minor": 0,
+     "bag_fee_known": true,
+     "seats_available": 9,
+     "deeplink": "https://www.google.com/travel/flights?q=Flights%20from%20EWR%20to%20EZE%20on%202027-07-20",
+     "fetched_at": null
+    }
+   }
+  ],
+  "stays": [
+   {
+    "city": "ORL",
+    "check_in": "2027-07-08",
+    "check_out": "2027-07-16",
+    "nights": 8,
+    "lodging": {
+     "offer_id": "H2@2027-07-08/2027-07-16",
+     "name": "Townhouse 3 dorm. Davenport",
+     "lat": 28.1614,
+     "lon": -81.6017,
+     "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Davenport%2C+Florida",
+     "cost_minor": 186750,
+     "units": [
+      {
+       "unit_type": "Casa completa",
+       "capacity": 8,
+       "bedrooms": 3,
+       "bathrooms": 2,
+       "bathrooms_source": "explicit",
+       "available": 1,
+       "base_total_minor": 148000,
+       "fees_total_minor": 0,
+       "qty": 1
+      }
+     ]
+    },
+    "activities": [
+     {
+      "kind": "activity",
+      "id": "EPIC@2027-07-09",
+      "provider": "fixture",
+      "city": "ORL",
+      "activity_key": "EPIC",
+      "name": "Epic Universe (1 día)",
+      "date": "2027-07-09",
+      "price_per_pax_minor": 19900,
+      "outdoor": true,
+      "slots": 2,
+      "lat": 28.472,
+      "lon": -81.4489,
+      "deeplink": "https://www.universalorlando.com/",
+      "price_source": "provider",
+      "price_date_based": false,
+      "cost_minor": 99500,
+      "weather_verified": true
+     },
+     {
+      "kind": "activity",
+      "id": "AK@2027-07-10",
+      "provider": "fixture",
+      "city": "ORL",
+      "activity_key": "AK",
+      "name": "Animal Kingdom (1 día)",
+      "date": "2027-07-10",
+      "price_per_pax_minor": 17400,
+      "outdoor": true,
+      "slots": 2,
+      "lat": 28.3553,
+      "lon": -81.5901,
+      "deeplink": "https://disneyworld.disney.go.com/",
+      "price_source": "provider",
+      "price_date_based": false,
+      "cost_minor": 87000,
+      "weather_verified": true
+     },
+     {
+      "kind": "activity",
+      "id": "HS@2027-07-13",
+      "provider": "fixture",
+      "city": "ORL",
+      "activity_key": "HS",
+      "name": "Hollywood Studios (1 día)",
+      "date": "2027-07-13",
+      "price_per_pax_minor": 17900,
+      "outdoor": true,
+      "slots": 2,
+      "lat": 28.3575,
+      "lon": -81.5583,
+      "deeplink": "https://disneyworld.disney.go.com/",
+      "price_source": "provider",
+      "price_date_based": false,
+      "cost_minor": 89500,
+      "weather_verified": true
+     },
+     {
+      "kind": "activity",
+      "id": "EPCOT@2027-07-14",
+      "provider": "fixture",
+      "city": "ORL",
+      "activity_key": "EPCOT",
+      "name": "EPCOT (1 día)",
+      "date": "2027-07-14",
+      "price_per_pax_minor": 16900,
+      "outdoor": true,
+      "slots": 2,
+      "lat": 28.3747,
+      "lon": -81.5494,
+      "deeplink": "https://disneyworld.disney.go.com/",
+      "price_source": "provider",
+      "price_date_based": false,
+      "cost_minor": 84500,
+      "weather_verified": true
+     },
+     {
+      "kind": "activity",
+      "id": "MK@2027-07-15",
+      "provider": "fixture",
+      "city": "ORL",
+      "activity_key": "MK",
+      "name": "Magic Kingdom (1 día)",
+      "date": "2027-07-15",
+      "price_per_pax_minor": 18900,
+      "outdoor": true,
+      "slots": 2,
+      "lat": 28.4177,
+      "lon": -81.5812,
+      "deeplink": "https://disneyworld.disney.go.com/",
+      "price_source": "provider",
+      "price_date_based": false,
+      "cost_minor": 94500,
+      "weather_verified": true
+     }
+    ],
+    "transport_cost_minor": 77200,
+    "lodging_options": [
+     {
+      "offer_id": "H2@2027-07-08/2027-07-16",
+      "provider": "fixture",
+      "name": "Townhouse 3 dorm. Davenport",
+      "stars": null,
+      "rating": null,
+      "lat": 28.1614,
+      "lon": -81.6017,
+      "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Davenport%2C+Florida",
+      "amenities": [],
+      "kitchen": null,
+      "photo_url": null,
+      "fetched_at": null,
+      "rejection": null,
+      "cost_minor": 186750,
+      "units": [
+       {
+        "unit_type": "Casa completa",
+        "capacity": 8,
+        "bedrooms": 3,
+        "bathrooms": 2,
+        "bathrooms_source": "explicit",
+        "available": 1,
+        "base_total_minor": 148000,
+        "fees_total_minor": 0,
+        "qty": 1
+       }
+      ]
+     },
+     {
+      "offer_id": "H1@2027-07-08/2027-07-16",
+      "provider": "fixture",
+      "name": "Villa 4 dorm. Kissimmee",
+      "stars": null,
+      "rating": null,
+      "lat": 28.292,
+      "lon": -81.4076,
+      "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Kissimmee%2C+Florida",
+      "amenities": [],
+      "kitchen": null,
+      "photo_url": null,
+      "fetched_at": null,
+      "rejection": null,
+      "cost_minor": 264455,
+      "units": [
+       {
+        "unit_type": "Casa completa",
+        "capacity": 10,
+        "bedrooms": 4,
+        "bathrooms": 3,
+        "bathrooms_source": "explicit",
+        "available": 1,
+        "base_total_minor": 208000,
+        "fees_total_minor": 0,
+        "qty": 1
+       }
+      ]
+     },
+     {
+      "offer_id": "H4@2027-07-08/2027-07-16",
+      "provider": "fixture",
+      "name": "Hotel Resort Lake Buena Vista",
+      "stars": null,
+      "rating": null,
+      "lat": 28.37,
+      "lon": -81.518,
+      "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Lake+Buena+Vista%2C+Florida",
+      "amenities": [],
+      "kitchen": null,
+      "photo_url": null,
+      "fetched_at": null,
+      "rejection": null,
+      "cost_minor": 331200,
+      "units": [
+       {
+        "unit_type": "2 Queen",
+        "capacity": 4,
+        "bedrooms": 1,
+        "bathrooms": 1,
+        "bathrooms_source": "inferred_per_room",
+        "available": 5,
+        "base_total_minor": 127200,
+        "fees_total_minor": 28000,
+        "qty": 1
+       },
+       {
+        "unit_type": "King",
+        "capacity": 2,
+        "bedrooms": 1,
+        "bathrooms": 1,
+        "bathrooms_source": "inferred_per_room",
+        "available": 5,
+        "base_total_minor": 111200,
+        "fees_total_minor": 28000,
+        "qty": 1
+       }
+      ]
+     },
+     {
+      "offer_id": "H3@2027-07-08/2027-07-16",
+      "provider": "fixture",
+      "name": "Condo 2 dorm. (1 baño) Lake Buena Vista",
+      "stars": null,
+      "rating": null,
+      "lat": 28.3772,
+      "lon": -81.5157,
+      "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Lake+Buena+Vista%2C+Florida",
+      "amenities": [],
+      "kitchen": null,
+      "photo_url": null,
+      "fetched_at": null,
+      "rejection": "lodging.bathrooms",
+      "cost_minor": null,
+      "units": []
+     }
+    ]
+   },
+   {
+    "city": "NYC",
+    "check_in": "2027-07-16",
+    "check_out": "2027-07-20",
+    "nights": 4,
+    "lodging": {
+     "offer_id": "N2@2027-07-16/2027-07-20",
+     "name": "Hotel Long Island City",
+     "lat": 40.7447,
+     "lon": -73.9485,
+     "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Long+Island+City%2C+New+York",
+     "cost_minor": 168912,
+     "units": [
+      {
+       "unit_type": "2 Queen",
+       "capacity": 4,
+       "bedrooms": 1,
+       "bathrooms": 1,
+       "bathrooms_source": "inferred_per_room",
+       "available": 2,
+       "base_total_minor": 79600,
+       "fees_total_minor": 0,
+       "qty": 1
+      },
+      {
+       "unit_type": "Queen",
+       "capacity": 2,
+       "bedrooms": 1,
+       "bathrooms": 1,
+       "bathrooms_source": "inferred_per_room",
+       "available": 2,
+       "base_total_minor": 67600,
+       "fees_total_minor": 0,
+       "qty": 1
+      }
+     ]
+    },
+    "activities": [
+     {
+      "kind": "activity",
+      "id": "MOMA@2027-07-17",
+      "provider": "fixture",
+      "city": "NYC",
+      "activity_key": "MOMA",
+      "name": "MoMA",
+      "date": "2027-07-17",
+      "price_per_pax_minor": 3000,
+      "outdoor": false,
+      "slots": 1,
+      "lat": 40.7614,
+      "lon": -73.9776,
+      "deeplink": "https://www.moma.org/",
+      "price_source": "provider",
+      "price_date_based": false,
+      "cost_minor": 15000,
+      "weather_verified": true
+     },
+     {
+      "kind": "activity",
+      "id": "SOL@2027-07-19",
+      "provider": "fixture",
+      "city": "NYC",
+      "activity_key": "SOL",
+      "name": "Estatua de la Libertad + Ellis Island",
+      "date": "2027-07-19",
+      "price_per_pax_minor": 3100,
+      "outdoor": true,
+      "slots": 1,
+      "lat": 40.6892,
+      "lon": -74.0445,
+      "deeplink": "https://www.nps.gov/stli/",
+      "price_source": "provider",
+      "price_date_based": false,
+      "cost_minor": 15500,
+      "weather_verified": true
+     },
+     {
+      "kind": "activity",
+      "id": "TOR@2027-07-19",
+      "provider": "fixture",
+      "city": "NYC",
+      "activity_key": "TOR",
+      "name": "Top of the Rock",
+      "date": "2027-07-19",
+      "price_per_pax_minor": 4500,
+      "outdoor": true,
+      "slots": 1,
+      "lat": 40.7593,
+      "lon": -73.9794,
+      "deeplink": "https://www.rockefellercenter.com/",
+      "price_source": "provider",
+      "price_date_based": false,
+      "cost_minor": 22500,
+      "weather_verified": true
+     }
+    ],
+    "transport_cost_minor": 19000,
+    "lodging_options": [
+     {
+      "offer_id": "N2@2027-07-16/2027-07-20",
+      "provider": "fixture",
+      "name": "Hotel Long Island City",
+      "stars": null,
+      "rating": null,
+      "lat": 40.7447,
+      "lon": -73.9485,
+      "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Long+Island+City%2C+New+York",
+      "amenities": [],
+      "kitchen": null,
+      "photo_url": null,
+      "fetched_at": null,
+      "rejection": null,
+      "cost_minor": 168912,
+      "units": [
+       {
+        "unit_type": "2 Queen",
+        "capacity": 4,
+        "bedrooms": 1,
+        "bathrooms": 1,
+        "bathrooms_source": "inferred_per_room",
+        "available": 2,
+        "base_total_minor": 79600,
+        "fees_total_minor": 0,
+        "qty": 1
+       },
+       {
+        "unit_type": "Queen",
+        "capacity": 2,
+        "bedrooms": 1,
+        "bathrooms": 1,
+        "bathrooms_source": "inferred_per_room",
+        "available": 2,
+        "base_total_minor": 67600,
+        "fees_total_minor": 0,
+        "qty": 1
+       }
+      ]
+     },
+     {
+      "offer_id": "N4@2027-07-16/2027-07-20",
+      "provider": "fixture",
+      "name": "Suite Hotel Times Square",
+      "stars": null,
+      "rating": null,
+      "lat": 40.758,
+      "lon": -73.9855,
+      "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Times+Square%2C+New+York",
+      "amenities": [],
+      "kitchen": null,
+      "photo_url": null,
+      "fetched_at": null,
+      "rejection": null,
+      "cost_minor": 252450,
+      "units": [
+       {
+        "unit_type": "Suite 2 dorm.",
+        "capacity": 6,
+        "bedrooms": 2,
+        "bathrooms": 2,
+        "bathrooms_source": "explicit",
+        "available": 2,
+        "base_total_minor": 208000,
+        "fees_total_minor": 12000,
+        "qty": 1
+       }
+      ]
+     },
+     {
+      "offer_id": "N1@2027-07-16/2027-07-20",
+      "provider": "fixture",
+      "name": "Hotel Midtown",
+      "stars": null,
+      "rating": null,
+      "lat": 40.7549,
+      "lon": -73.984,
+      "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Midtown+Manhattan%2C+New+York",
+      "amenities": [],
+      "kitchen": null,
+      "photo_url": null,
+      "fetched_at": null,
+      "rejection": null,
+      "cost_minor": 274482,
+      "units": [
+       {
+        "unit_type": "2 Queen",
+        "capacity": 4,
+        "bedrooms": 1,
+        "bathrooms": 1,
+        "bathrooms_source": "inferred_per_room",
+        "available": 3,
+        "base_total_minor": 115600,
+        "fees_total_minor": 12000,
+        "qty": 1
+       },
+       {
+        "unit_type": "King",
+        "capacity": 2,
+        "bedrooms": 1,
+        "bathrooms": 1,
+        "bathrooms_source": "inferred_per_room",
+        "available": 3,
+        "base_total_minor": 99600,
+        "fees_total_minor": 12000,
+        "qty": 1
+       }
+      ]
+     },
+     {
+      "offer_id": "N3@2027-07-16/2027-07-20",
+      "provider": "fixture",
+      "name": "Depto. 3 dorm. Brooklyn (alquiler temporario)",
+      "stars": null,
+      "rating": null,
+      "lat": 40.6782,
+      "lon": -73.9442,
+      "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Brooklyn%2C+New+York",
+      "amenities": [],
+      "kitchen": null,
+      "photo_url": null,
+      "fetched_at": null,
+      "rejection": "lodging.short_term_not_legal",
+      "cost_minor": null,
+      "units": []
+     }
+    ]
+   }
+  ],
+  "breakdown": {
+   "lines": [
+    {
+     "category": "vuelos",
+     "description": "Tarifa EZE→MCO 08/07 09:00 · AA · 1 esc.",
+     "quantity": 5,
+     "unit_minor": 89000,
+     "subtotal_minor": 445000,
+     "tax_minor": 0,
+     "total_minor": 445000,
+     "ref": "F02",
+     "deeplink": "https://www.google.com/travel/flights?q=Flights%20from%20EZE%20to%20MCO%20on%202027-07-08"
+    },
+    {
+     "category": "vuelos",
+     "description": "Valijas EZE→MCO 08/07 09:00 · AA · 1 esc.",
+     "quantity": 5,
+     "unit_minor": 4000,
+     "subtotal_minor": 20000,
+     "tax_minor": 0,
+     "total_minor": 20000,
+     "ref": "F02",
+     "deeplink": "https://www.google.com/travel/flights?q=Flights%20from%20EZE%20to%20MCO%20on%202027-07-08"
+    },
+    {
+     "category": "vuelos",
+     "description": "Tarifa MCO→LGA 16/07 09:10 · DL · 0 esc.",
+     "quantity": 5,
+     "unit_minor": 14200,
+     "subtotal_minor": 71000,
+     "tax_minor": 0,
+     "total_minor": 71000,
+     "ref": "F13",
+     "deeplink": "https://www.google.com/travel/flights?q=Flights%20from%20MCO%20to%20LGA%20on%202027-07-16"
+    },
+    {
+     "category": "vuelos",
+     "description": "Valijas MCO→LGA 16/07 09:10 · DL · 0 esc.",
+     "quantity": 5,
+     "unit_minor": 3500,
+     "subtotal_minor": 17500,
+     "tax_minor": 0,
+     "total_minor": 17500,
+     "ref": "F13",
+     "deeplink": "https://www.google.com/travel/flights?q=Flights%20from%20MCO%20to%20LGA%20on%202027-07-16"
+    },
+    {
+     "category": "vuelos",
+     "description": "Tarifa EWR→EZE 20/07 18:00 · CM · 1 esc.",
+     "quantity": 5,
+     "unit_minor": 99000,
+     "subtotal_minor": 495000,
+     "tax_minor": 0,
+     "total_minor": 495000,
+     "ref": "F21",
+     "deeplink": "https://www.google.com/travel/flights?q=Flights%20from%20EWR%20to%20EZE%20on%202027-07-20"
+    },
+    {
+     "category": "alojamiento",
+     "description": "Townhouse 3 dorm. Davenport · Casa completa · 8 noches",
+     "quantity": 1,
+     "unit_minor": 148000,
+     "subtotal_minor": 148000,
+     "tax_minor": 18500,
+     "total_minor": 166500,
+     "ref": "H2@2027-07-08/2027-07-16",
+     "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Davenport%2C+Florida"
+    },
+    {
+     "category": "alojamiento",
+     "description": "Limpieza / cargo por reserva · Townhouse 3 dorm. Davenport",
+     "quantity": 1,
+     "unit_minor": 18000,
+     "subtotal_minor": 18000,
+     "tax_minor": 2250,
+     "total_minor": 20250,
+     "ref": "H2@2027-07-08/2027-07-16",
+     "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Davenport%2C+Florida"
+    },
+    {
+     "category": "actividades",
+     "description": "Epic Universe (1 día) · 09/07",
+     "quantity": 5,
+     "unit_minor": 19900,
+     "subtotal_minor": 99500,
+     "tax_minor": 0,
+     "total_minor": 99500,
+     "ref": "EPIC@2027-07-09",
+     "deeplink": "https://www.universalorlando.com/"
+    },
+    {
+     "category": "actividades",
+     "description": "Animal Kingdom (1 día) · 10/07",
+     "quantity": 5,
+     "unit_minor": 17400,
+     "subtotal_minor": 87000,
+     "tax_minor": 0,
+     "total_minor": 87000,
+     "ref": "AK@2027-07-10",
+     "deeplink": "https://disneyworld.disney.go.com/"
+    },
+    {
+     "category": "actividades",
+     "description": "Hollywood Studios (1 día) · 13/07",
+     "quantity": 5,
+     "unit_minor": 17900,
+     "subtotal_minor": 89500,
+     "tax_minor": 0,
+     "total_minor": 89500,
+     "ref": "HS@2027-07-13",
+     "deeplink": "https://disneyworld.disney.go.com/"
+    },
+    {
+     "category": "actividades",
+     "description": "EPCOT (1 día) · 14/07",
+     "quantity": 5,
+     "unit_minor": 16900,
+     "subtotal_minor": 84500,
+     "tax_minor": 0,
+     "total_minor": 84500,
+     "ref": "EPCOT@2027-07-14",
+     "deeplink": "https://disneyworld.disney.go.com/"
+    },
+    {
+     "category": "actividades",
+     "description": "Magic Kingdom (1 día) · 15/07",
+     "quantity": 5,
+     "unit_minor": 18900,
+     "subtotal_minor": 94500,
+     "tax_minor": 0,
+     "total_minor": 94500,
+     "ref": "MK@2027-07-15",
+     "deeplink": "https://disneyworld.disney.go.com/"
+    },
+    {
+     "category": "transporte",
+     "description": "Alquiler de auto · ORL",
+     "quantity": 1,
+     "unit_minor": 77200,
+     "subtotal_minor": 77200,
+     "tax_minor": 0,
+     "total_minor": 77200,
+     "ref": "T-ORL",
+     "deeplink": "https://www.google.com/search?q=alquiler+de+autos+aeropuerto+Orlando+MCO"
+    },
+    {
+     "category": "alojamiento",
+     "description": "Hotel Long Island City · 2 Queen · 4 noches",
+     "quantity": 1,
+     "unit_minor": 79600,
+     "subtotal_minor": 79600,
+     "tax_minor": 11741,
+     "total_minor": 91341,
+     "ref": "N2@2027-07-16/2027-07-20",
+     "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Long+Island+City%2C+New+York"
+    },
+    {
+     "category": "alojamiento",
+     "description": "Hotel Long Island City · Queen · 4 noches",
+     "quantity": 1,
+     "unit_minor": 67600,
+     "subtotal_minor": 67600,
+     "tax_minor": 9971,
+     "total_minor": 77571,
+     "ref": "N2@2027-07-16/2027-07-20",
+     "deeplink": "https://www.booking.com/searchresults.html?group_adults=5&ss=Long+Island+City%2C+New+York"
+    },
+    {
+     "category": "actividades",
+     "description": "MoMA · 17/07",
+     "quantity": 5,
+     "unit_minor": 3000,
+     "subtotal_minor": 15000,
+     "tax_minor": 0,
+     "total_minor": 15000,
+     "ref": "MOMA@2027-07-17",
+     "deeplink": "https://www.moma.org/"
+    },
+    {
+     "category": "actividades",
+     "description": "Estatua de la Libertad + Ellis Island · 19/07",
+     "quantity": 5,
+     "unit_minor": 3100,
+     "subtotal_minor": 15500,
+     "tax_minor": 0,
+     "total_minor": 15500,
+     "ref": "SOL@2027-07-19",
+     "deeplink": "https://www.nps.gov/stli/"
+    },
+    {
+     "category": "actividades",
+     "description": "Top of the Rock · 19/07",
+     "quantity": 5,
+     "unit_minor": 4500,
+     "subtotal_minor": 22500,
+     "tax_minor": 0,
+     "total_minor": 22500,
+     "ref": "TOR@2027-07-19",
+     "deeplink": "https://www.rockefellercenter.com/"
+    },
+    {
+     "category": "transporte",
+     "description": "Traslados · NYC",
+     "quantity": 1,
+     "unit_minor": 19000,
+     "subtotal_minor": 19000,
+     "tax_minor": 0,
+     "total_minor": 19000,
+     "ref": "T-NYC",
+     "deeplink": "https://www.google.com/maps/dir/?api=1&origin=JFK+Airport&destination=Times+Square&travelmode=driving"
+    }
+   ],
+   "by_category": {
+    "vuelos": 1048500,
+    "alojamiento": 355662,
+    "actividades": 508000,
+    "transporte": 96200
+   },
+   "total_minor": 2008362,
+   "per_pax_minor": [
+    401673,
+    401673,
+    401672,
+    401672,
+    401672
+   ]
+  }
+ }
+}

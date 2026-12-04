@@ -10,7 +10,15 @@ const dev = process.env.NODE_ENV !== "production";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const turnstile = "https://challenges.cloudflare.com";
 
-export function contentSecurityPolicy(nonce: string): string {
+/** ¿El pedido llegó por https? En Vercel, detrás de su proxy, lo dice x-forwarded-proto. Falsearlo solo cambia la
+ *  respuesta del propio pedido (agrega o quita `upgrade-insecure-requests` y `Secure`), no la de nadie más. */
+export const isHttps = (req: { nextUrl: URL; headers: Headers }) =>
+  req.nextUrl.protocol === "https:" || req.headers.get("x-forwarded-proto") === "https";
+
+// `secure`: por el protocolo del pedido, no por el tipo de build. Safari aplica `upgrade-insecure-requests` también a
+// localhost: el build de producción en http://localhost pedía sus scripts por https y no hidrataba (Chrome y Firefox
+// exceptúan localhost, por eso no se veía en los E2E). Ver post-mortem en project_guidelines.md.
+export function contentSecurityPolicy(nonce: string, secure: boolean): string {
   return [
     "default-src 'self'",
     // 'nonce' + 'strict-dynamic' en navegadores modernos; 'self' y el host de Turnstile solo como respaldo de los viejos
@@ -24,14 +32,15 @@ export function contentSecurityPolicy(nonce: string): string {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    ...(dev ? [] : ["upgrade-insecure-requests"]),
+    ...(secure ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 }
 
 export async function proxy(request: NextRequest) {
   // 128 bits aleatorios por request (CSPRNG), en base64
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
-  const csp = contentSecurityPolicy(nonce);
+  const secure = isHttps(request);
+  const csp = contentSecurityPolicy(nonce, secure);
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
@@ -50,7 +59,7 @@ export async function proxy(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = next();
           cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, sessionOnly(options, !dev)));
+            response.cookies.set(name, value, sessionOnly(options, secure))); // Safari no guarda Secure en http
         },
       },
     },

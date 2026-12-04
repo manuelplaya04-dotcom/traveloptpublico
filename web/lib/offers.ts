@@ -4,7 +4,7 @@
 // - lo opcional inválido (segmentos, escalas, instantes UTC, duración, link) -> null = no informado, nunca deducido;
 // - escalas que no coinciden con la cantidad informada -> no informadas (no se muestra un aeropuerto dudoso).
 import { z } from "zod";
-import type { FlightOffer } from "@/lib/types";
+import type { ActivityOfferRow, FlightOffer, TransportQuote, WeatherDay } from "@/lib/types";
 
 const iata = z.string().regex(/^[A-Z]{3}$/);
 const localDateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/); // hora local del aeropuerto, sin zona
@@ -53,3 +53,31 @@ export function parseFlightOffers(rows: unknown[]): FlightOffer[] {
     return parsed.success ? [parsed.data] : [];
   });
 }
+
+// Clima, traslados y actividades: se valida lo que la vista calcula o formatea (fechas, números finitos) y se conserva el
+// resto tal cual. Un ítem que no cumple se descarta: la sección muestra lo que hay o su aviso de "sin datos".
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const finite = z.number().refine(Number.isFinite);
+const cityCode = z.string().regex(/^[A-Z]{2,5}$/);
+const weatherSchema = z.looseObject({
+  city: cityCode, date: isoDate, tmax_c: finite, heavy_rain_prob: finite.pipe(z.number().min(0).max(1)), source: z.string(),
+});
+const transportSchema = z.looseObject({
+  id: z.string().min(1), city: cityCode, mode: z.enum(["car_rental", "transfers"]),
+  per_day_minor: minor, per_trip_minor: minor, trips: z.number().int().min(0), fixed_minor: minor, tax_bps: z.number().int().min(0),
+  deeplink: z.string().nullable().catch(null),
+});
+const activitySchema = z.looseObject({
+  id: z.string().min(1), city: cityCode, activity_key: z.string().min(1), name: z.string().min(1), date: isoDate,
+  price_per_pax_minor: minor, outdoor: z.boolean(), slots: z.union([z.literal(1), z.literal(2)]),
+  deeplink: z.string().nullable().catch(null),
+});
+
+const parseWith = <T>(schema: z.ZodType) => (rows: unknown[]): T[] =>
+  rows.flatMap((r) => {
+    const parsed = schema.safeParse(r);
+    return parsed.success ? [parsed.data as T] : [];
+  });
+export const parseWeather = parseWith<WeatherDay>(weatherSchema);
+export const parseTransport = parseWith<TransportQuote>(transportSchema);
+export const parseActivities = parseWith<ActivityOfferRow>(activitySchema);

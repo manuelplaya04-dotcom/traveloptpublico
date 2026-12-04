@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { parseItineraries } from "@/lib/itineraries";
 import { createClient } from "@/lib/supabase/client";
 import type { ItineraryRow, Run } from "@/lib/types";
 
@@ -65,8 +66,11 @@ export function useRun(runId: string) {
       .abortSignal(ctl.signal)
       .then(({ data, error }) => {
         if (ctl.signal.aborted) return;
-        if (error || !data?.length) setItsFailed(true); // "done" siempre tiene itinerarios: vacío = falla de carga
-        else setIts(data as ItineraryRow[]);
+        // "done" siempre tiene itinerarios: vacío (o ninguno válido en la frontera, lib/itineraries.ts) = falla de carga,
+        // con reintento, en vez de un componente que lanza con un dato corrupto.
+        const valid = error ? [] : parseItineraries(data);
+        if (valid.length === 0) setItsFailed(true);
+        else setIts(valid);
       }, () => {
         if (!ctl.signal.aborted) setItsFailed(true); // corte de red: el cliente rechaza en vez de devolver `error`
       });
