@@ -302,3 +302,17 @@ def test_los_motivos_de_fondo_viajan_en_los_hechos(req):
     assert [(r.what, r.count) for r in facts.impossible_reasons] == [
         ("sin vuelos para la ida a Orlando", 2), ("sin alojamiento que cumpla tus condiciones en Nueva York", 1)]
     assert "Orlando" in facts.destinations and facts.relaxations == []
+
+
+def test_los_contrafactuales_usan_los_mismos_faltantes_que_la_corrida(req, offers):
+    """Incidente 2026-12-09: sin actividades (Wikidata pasó el plazo) la corrida no exige los imperdibles, pero los
+    contrafactuales sí, así que TODO cambio salía imposible y el texto decía "aflojar tampoco alcanza"."""
+    tight = strict(req, max_stops=0)
+    no_acts = offers.model_copy(update={"activities": []})
+    degraded = frozenset({"activities"})
+    res = optimize(tight, no_acts, "cpsat", degraded)
+    assert res.itineraries == []
+    summary = {**summary_of(res), "degraded": {"activities": "timeout"}}
+    first = asyncio.run(compute_facts(tight, summary, no_acts, asyncio.Semaphore(1))).relaxations[0]
+    assert (first.setting, first.feasible) == ("escalas máximas por tramo", True)
+    assert first.best_total is not None

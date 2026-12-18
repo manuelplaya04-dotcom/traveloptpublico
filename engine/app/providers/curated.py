@@ -6,12 +6,18 @@
 - **Lugares de Wikidata** que no están en la lista curada: se ofrecen con costo 0 y `price_source="box_office"`
   ("Paseo público / entrada sujeta a taquilla"): no se suma un monto que no conocemos y la web lo aclara. Si Wikidata no
   responde, quedan solo las curadas (las actividades no son críticas: la corrida sigue).
+- **Plazo propio para Wikidata** (`PLACES_BUDGET_S`): las ciudades se consultan en paralelo y la que no respondió en ese
+  plazo sale sin lugares (la consulta sigue de fondo y calienta la caché para la próxima búsqueda). Así la extracción
+  entra siempre en el plazo de los datos no críticos (`noncritical_deadline_s`, 4 s) y las curadas, que no dependen de
+  la red, nunca se pierden por un SPARQL lento. Antes se consultaba ciudad por ciudad: con 3 ciudades se pasaba del
+  plazo y la corrida quedaba entera sin actividades (incidente del 2026-12-09, Filadelfia + Nueva York + Orlando).
 
 Las claves de las curadas son las mismas que usan el fixture y la web (MK, EPCOT, SOL…): los imperdibles siguen
 funcionando. Ningún precio de esta clase es simulado.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import re
@@ -33,6 +39,7 @@ PROVIDER = "precios_publicados"
 PLACES_PROVIDER = "wikidata"
 SAME_PLACE_KM = 0.4  # un lugar de Wikidata a menos de esto de una curada es la misma atracción
 SAME_NAME_KM = 3.0  # o con el mismo nombre a menos de esto (un parque temático ocupa kilómetros)
+PLACES_BUDGET_S = 2.5  # por debajo del plazo de los datos no críticos: deja margen para la caché y el guardado
 
 
 class CuratedActivity(BaseModel):
@@ -92,20 +99,32 @@ def _km(a: tuple[float, float], b: tuple[float, float]) -> float:
 class RealActivities:
     name = PROVIDER
 
-    def __init__(self, coords: dict[str, tuple[float, float]], client: httpx.AsyncClient, cache: Cache):
-        self.coords, self.client, self.cache = coords, client, cache
+    def __init__(self, coords: dict[str, tuple[float, float]], client: httpx.AsyncClient, cache: Cache,
+                 places_budget_s: float = PLACES_BUDGET_S):
+        self.coords, self.client, self.cache, self.places_budget_s = coords, client, cache, places_budget_s
+        self._warming: set[asyncio.Task] = set()  # consultas que siguen de fondo tras vencer el plazo
 
-    async def _places(self, city: str) -> list[dict]:
+    async def _fetch_places(self, city: str) -> list[dict]:
         lat, lon = self.coords[city]
         try:
             return (await places_near(self.client, self.cache, lat, lon))["places"]
         except (UpstreamError, httpx.HTTPError):
             return []  # sin Wikidata: solo las curadas
 
+    async def _places(self, city: str) -> list[dict]:
+        task = asyncio.ensure_future(self._fetch_places(city))
+        try:
+            return await asyncio.wait_for(asyncio.shield(task), self.places_budget_s)
+        except TimeoutError:
+            self._warming.add(task)  # referencia fuerte: que no la junte el recolector a mitad de camino
+            task.add_done_callback(self._warming.discard)
+            return []  # Wikidata lento: solo las curadas en esta búsqueda
+
     async def activities(self, city_days: list[tuple[str, date]]) -> list[ActivityOffer]:
         cities = sorted({c for c, _ in city_days if c in self.coords})
         curated = {c: [a for a in catalog().activities if a.city == c] for c in cities}
-        places = {c: await self._places(c) for c in cities}
+        found = await asyncio.gather(*(self._places(c) for c in cities))  # en paralelo: el plazo es uno solo
+        places = dict(zip(cities, found))
         out: list[ActivityOffer] = []
         for city, d in sorted(city_days):
             for a in curated.get(city, []):

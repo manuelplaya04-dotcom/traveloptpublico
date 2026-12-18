@@ -210,3 +210,20 @@ def test_panel_de_cuota_muestra_saldo_y_reserva(api, monkeypatch):
     body = r.json()
     assert r.status_code == 200 and body["serpapi"]["reserve"] == 20 and "alerts" in body
     assert body["serpapi"]["searches_left"] == 123 or not body["serpapi"]["configured"]
+
+
+def test_sin_alquileres_no_se_recorta_si_solo_un_alquiler_puede_cumplir(req):
+    """Incidente 2026-12-09: 5 viajeros con "exigir cocina". El recorte "solo hoteles" dejaba la búsqueda sin
+    alojamiento posible (los hoteles no informan cocina): eso no es buscar menos, es cambiar la respuesta."""
+    from app.services.quota_plan import applicable_steps, hotels_can_comply
+
+    def with_(**c):
+        return req.model_copy(update={"constraints": req.constraints.model_copy(update=c)})
+
+    assert "rentals" in applicable_steps(req)  # el golden: 2 baños, 3 habitaciones de hotel alcanzan
+    assert not hotels_can_comply(with_(require_kitchen=True))
+    assert "rentals" not in applicable_steps(with_(require_kitchen=True))
+    assert "rentals" not in applicable_steps(with_(min_bathrooms=4))  # 5 viajeros = 3 habitaciones = 3 baños
+    assert "rentals" not in applicable_steps(with_(min_bedrooms=4))
+    assert "rentals" not in applicable_steps(req.model_copy(update={"pax": 2}))  # sin alquileres en juego
+    assert applicable_steps(with_(require_kitchen=True))[:2] == ("flex", "overnight")  # el resto se sigue recortando

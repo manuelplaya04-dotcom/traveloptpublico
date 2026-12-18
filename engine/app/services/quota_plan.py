@@ -6,7 +6,10 @@ NO están frescas en caché: lo cacheado es gratis) y, si superan el presupuesto
 
 1. ``flex``: solo la fecha de ida elegida (sin los días de flexibilidad).
 2. ``overnight``: sin la opción de salir la noche anterior.
-3. ``rentals``: solo hoteles (sin la búsqueda extra de alquileres para grupos).
+3. ``rentals``: solo hoteles (sin la búsqueda extra de alquileres para grupos). Solo si un hotel puede cumplir lo
+   pedido: con "exigir cocina" (los hoteles casi nunca la informan) o más baños o dormitorios que habitaciones
+   necesita el grupo, sacar los alquileres deja la búsqueda sin alojamiento posible, y eso no es buscar menos
+   combinaciones sino cambiar la respuesta (incidente del 2026-12-09: Nueva York sin alojamiento con cocina).
 4. ``order``: si se pidió optimizar el orden de la ruta (``fixed_order: false``), solo el orden en que se eligieron los
    destinos. Probar todos los órdenes multiplica los tramos y las estadías a cotizar (2 ciudades: ~el doble; 3: ~5
    veces), así que es lo último que se resigna y solo si lo demás no alcanzó.
@@ -20,6 +23,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.domain.models import TripRequest
+from app.providers.hotels import RENTALS_FROM_PAX, ROOM_GUESTS
 
 STEPS: tuple[str, ...] = ("flex", "overnight", "rentals", "order")
 
@@ -46,6 +50,16 @@ def effective_request(req: TripRequest, summary: dict | None) -> TripRequest:
     return narrow(req, narrowed_steps(summary))
 
 
+def hotels_can_comply(req: TripRequest) -> bool:
+    """¿Una combinación de habitaciones estándar de hotel puede cumplir las condiciones de alojamiento? Mismo modelo
+    que el adaptador (providers/hotels.py): habitaciones de 2 huéspedes con 1 baño y 1 dormitorio, cocina no informada."""
+    c, rooms = req.constraints, -(-req.pax // ROOM_GUESTS)
+    return not c.require_kitchen and c.min_bathrooms <= rooms and c.min_bedrooms <= rooms
+
+
 def applicable_steps(req: TripRequest) -> tuple[str, ...]:
-    """Recortes que cambian algo en esta solicitud: con el orden fijo no hay orden que resignar (y no se informa)."""
-    return tuple(s for s in STEPS if s != "order" or not req.fixed_order)
+    """Recortes que cambian algo en esta solicitud sin cambiar la respuesta: con el orden fijo no hay orden que
+    resignar; sin alquileres en juego (grupo chico, sin alojamiento) o si solo un alquiler puede cumplir, los
+    alquileres no se resignan (y no se informa)."""
+    rentals = req.services.lodging and req.pax >= RENTALS_FROM_PAX and hotels_can_comply(req)
+    return tuple(s for s in STEPS if (s != "order" or not req.fixed_order) and (s != "rentals" or rentals))

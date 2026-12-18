@@ -238,3 +238,27 @@ def test_vuelos_comparten_cuota_y_modo_historico():
         assert serpapi.METER.exhausted()  # un rechazo por cuota apaga también los hoteles
 
     asyncio.run(go())
+
+
+def test_no_se_paga_una_busqueda_de_alquileres_que_la_norma_descartaria_entera():
+    """NYC por menos de 30 noches (Local Law 18) o una ciudad que exige registro: todos los alquileres se descartarían.
+    Esa búsqueda no se paga; la de hoteles sí. Desde 30 noches en NYC, los alquileres vuelven a buscarse."""
+    seen = []
+
+    def handler(request):
+        seen.append(dict(request.url.params))
+        return httpx.Response(200, json=REAL["hotels"])
+
+    async def go():
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        names = {"NYC": "New York", "PAR": "Paris", "MIA": "Miami"}
+        prov = SerpApiHotels(KEY, client, MemoryCache(), RequestStats(), names, pax=5)
+        short = Stay("NYC", DAY, DAY + timedelta(days=4))
+        long = Stay("NYC", DAY, DAY + timedelta(days=30))
+        paris = Stay("PAR", DAY, DAY + timedelta(days=4))
+        assert [prov.rentals_for(s) for s in (short, long, paris, FUTURE)] == [False, True, False, True]
+        assert await prov.pending([short, paris]) == 2  # solo hoteles: una por estadía
+        await prov.lodging([short])
+        assert [p.get("vacation_rentals") for p in seen] == [None]
+
+    asyncio.run(go())

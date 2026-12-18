@@ -132,3 +132,43 @@ def test_golden_en_modo_real_sigue_factible_con_imperdibles_a_precio_publicado(p
     assert {"MK", "EPCOT", "SOL"} <= set(keys)
     assert keys["MK"].price_per_pax_minor == 15900 and keys["SOL"].price_per_pax_minor == 2600
     assert {w.split(":")[0] for w in res.diagnostics["warnings"]} >= {"sin_transporte"}
+
+
+THREE_CITIES = {"PHL": (39.9526, -75.1652), "NYC": (40.758, -73.9855), "ORL": (28.3852, -81.5639)}
+
+
+def test_wikidata_lento_no_tira_las_curadas_de_tres_ciudades():
+    """Incidente 2026-12-09 (Filadelfia + Nueva York + Orlando): Wikidata se consultaba ciudad por ciudad y la suma
+    pasaba el plazo de 4 s de los datos no críticos; la corrida quedaba entera sin actividades, curadas incluidas."""
+    async def slow(_r):
+        await asyncio.sleep(5)
+        return httpx.Response(200, json=PLACES)
+
+    async def go():
+        client = httpx.AsyncClient(transport=httpx.MockTransport(slow))
+        real = RealActivities(THREE_CITIES, client, MemoryCache(), places_budget_s=0.2)
+        t0 = asyncio.get_running_loop().time()
+        acts = await asyncio.wait_for(real.activities([(c, DAY) for c in THREE_CITIES]), 4.0)  # el plazo de producción
+        assert asyncio.get_running_loop().time() - t0 < 1.0  # un solo plazo, no uno por ciudad
+        assert acts and all(a.price_source == "curated" for a in acts)
+        assert {"NYC", "ORL"} <= {a.city for a in acts}
+        for t in list(real._warming):
+            t.cancel()
+
+    asyncio.run(go())
+
+
+def test_las_ciudades_se_consultan_en_paralelo():
+    async def a_bit_slow(_r):
+        await asyncio.sleep(0.3)
+        return httpx.Response(200, json=PLACES)
+
+    async def go():
+        client = httpx.AsyncClient(transport=httpx.MockTransport(a_bit_slow))
+        real = RealActivities(THREE_CITIES, client, MemoryCache(), places_budget_s=2.0)
+        t0 = asyncio.get_running_loop().time()
+        acts = await real.activities([(c, DAY) for c in THREE_CITIES])
+        assert asyncio.get_running_loop().time() - t0 < 0.75  # en serie serían 0,9 s
+        assert {a.city for a in acts if a.provider == "wikidata"} == set(THREE_CITIES)
+
+    asyncio.run(go())

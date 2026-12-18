@@ -75,11 +75,19 @@ def itinerary_to_dict(it: Itinerary, b: Breakdown, pax: int, alternatives: tuple
     }
 
 
+def degraded_kinds(summary: dict | None) -> frozenset[str]:
+    """Datos no críticos que faltaron en la corrida (clima, actividades). Precios históricos o búsquedas parciales no
+    son faltantes: los datos que hay se usan. Lo usan el optimizador y los contrafactuales de la explicación: los dos
+    tienen que resolver el MISMO problema, o la explicación culpa a un imperdible que nunca se pudo consultar."""
+    degraded = (summary or {}).get("degraded")
+    if not isinstance(degraded, dict):
+        return frozenset()
+    return frozenset(k for k, why in degraded.items() if why not in ("quota_historical", "partial_upstream"))
+
+
 async def run_optimization(repo: Repository, run: RunRecord) -> dict:
     offers = await repo.load_offers(run.id)
-    # faltantes no críticos; precios históricos o búsquedas parciales no son faltantes: los datos que hay se usan
-    degraded = frozenset(k for k, why in (run.summary or {}).get("degraded", {}).items()
-                         if why not in ("quota_historical", "partial_upstream"))
+    degraded = degraded_kinds(run.summary)
     req = effective_request(run.request, run.summary)  # la misma solicitud que se extrajo (recortes de cuota)
     res = await asyncio.to_thread(optimize, req, offers, "cpsat", degraded)  # CPU-bound fuera del event loop
     rows = [

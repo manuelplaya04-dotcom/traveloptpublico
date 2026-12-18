@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.domain.legal import LegalRules
 from app.domain.models import TripRequest
 from app.domain.money import fmt
+from app.providers.hotels import RENTALS_FROM_PAX
 
 MAX_REJECTIONS = 6
 MAX_RELAXATIONS = 3
@@ -209,17 +210,31 @@ def impossible_reason(skeleton_id: object, why: object, names_by_code: dict[str,
     return None
 
 
-def legal_facts(req: TripRequest, counts: dict[str, int], legal: LegalRules) -> list[LegalFact]:
-    """Normas locales que descartaron alquileres en esta búsqueda: solo si hubo descartes por legalidad, y solo para las
-    ciudades que exigen registro o cuya estadía es más corta que el mínimo. Sin reglas legibles (fallo cerrado), se dice
-    que no se verificó."""
-    if not counts.get("lodging.short_term_not_legal"):
+def cities_without_lodging(diagnostics: object) -> set[str]:
+    """Ciudades donde alguna combinación de fechas quedó sin alojamiento posible ("sin_alojamiento:NYC")."""
+    infeasible = diagnostics.get("infeasible_skeletons") if isinstance(diagnostics, dict) else None
+    if not isinstance(infeasible, dict):
+        return set()
+    return {why.partition(":")[2] for why in infeasible.values()
+            if isinstance(why, str) and why.startswith("sin_alojamiento:")}
+
+
+def legal_facts(req: TripRequest, counts: dict[str, int], legal: LegalRules,
+                without_lodging: set[str] | frozenset[str] = frozenset()) -> list[LegalFact]:
+    """Normas locales que dejaron afuera alquileres en esta búsqueda, solo para las ciudades que exigen registro o cuya
+    estadía es más corta que el mínimo. Cuenta si hubo descartes por legalidad o si la ciudad quedó sin alojamiento y la
+    norma impidió buscar alquileres (no se paga una búsqueda que se descartaría entera: providers/hotels.py). Sin
+    reglas legibles (fallo cerrado), se dice que no se verificó."""
+    discarded = bool(counts.get("lodging.short_term_not_legal"))
+    skipped = req.pax >= RENTALS_FROM_PAX and req.services.lodging
+    relevant = [c for c in req.cities if discarded or (skipped and c.code in without_lodging)]
+    if not relevant:
         return []
     if not legal.complete:
         return [LegalFact(city=c.name or c.code, rule="no se pudo verificar la norma local y se descartaron por precaución",
-                          source="no_verificada") for c in req.cities]
+                          source="no_verificada") for c in relevant]
     out = []
-    for c in req.cities:
+    for c in relevant:
         minimum = legal.short_term_min_nights.get(c.code)
         if c.code in legal.registration_required:
             rule = "todo alquiler temporario exige un número de registro de la ciudad, que el anuncio no informa"

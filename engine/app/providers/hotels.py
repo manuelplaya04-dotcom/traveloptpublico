@@ -19,6 +19,9 @@ Decisiones del contrato (ver docs/adr/0001-proveedores.md), sin inventar datos:
 - Legalidad: Nueva York (Local Law 18) prohíbe alquilar una vivienda completa por menos de 30 noches. Los alquileres
   de NYC y Brooklyn por menos de 30 noches se marcan no legales y el embudo los descarta con ese motivo. En otras
   ciudades no hay una regla verificada y el alquiler se toma como publicado legalmente (limitación registrada).
+- Si la norma ya descarta TODO alquiler de una estadía (NYC por menos de 30 noches, ciudades que exigen registro), esa
+  búsqueda de alquileres no se paga: cada una gasta cuota y su resultado se descartaría entero. La explicación de una
+  búsqueda sin alojamiento lo sigue contando (`legal_facts`).
 """
 from __future__ import annotations
 
@@ -208,9 +211,13 @@ class SerpApiHotels:
         quote = await self.api.search(self.params(stay, rentals), TTL_S["lodging"])
         return parse(quote.data, stay, self.name, self.pax, quote.fetched_at, self.legal)
 
+    def rentals_for(self, stay: Stay) -> bool:
+        """¿Vale la pena buscar alquileres para esta estadía? Solo si el grupo los usa y la norma local los permite."""
+        return self.rentals and self.legal.rental_allowed(stay.city, stay.nights)
+
     def _todo(self, stays: list[Stay]) -> list[tuple[Stay, bool]]:
-        modes = (False, True) if self.rentals else (False,)
-        return [(st, r) for st in stays if st.check_in >= date.today() for r in modes]
+        return [(st, r) for st in stays if st.check_in >= date.today()
+                for r in ((False, True) if self.rentals_for(st) else (False,))]
 
     async def pending(self, stays: list[Stay]) -> int:
         """Cuántas búsquedas de este plan gastarían cuota (las que no están frescas en caché)."""

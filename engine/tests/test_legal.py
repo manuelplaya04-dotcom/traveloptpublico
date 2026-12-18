@@ -132,3 +132,18 @@ def test_amsterdam_y_brujas_exigen_registro_y_quedan_solo_hoteles():
         hotels = [o for o in parse(REAL["hotels"], stay, "p", pax=4) if o.units[0].bathrooms_source == "inferred_per_room"]
         assert rentals and {lodging_rejection(o, stay, C, 4) for o in rentals} == {"lodging.short_term_not_legal"}
         assert hotels and all(o.short_term_legal for o in hotels)
+
+
+def test_la_explicacion_cuenta_la_norma_aunque_los_alquileres_no_se_hayan_buscado(req):
+    """Los alquileres de NYC por menos de 30 noches ya no se buscan (se descartarían enteros), así que no hay descartes
+    por legalidad en el embudo. Si NYC queda sin alojamiento, la explicación igual tiene que decir por qué no hay
+    alquileres: es la mitad de la respuesta cuando se exige cocina."""
+    from app.explain.facts import cities_without_lodging
+
+    diagnostics = {"infeasible_skeletons": {"ORL-NYC|2027-07-08|8-4": "sin_alojamiento:NYC", "x": "sin_vuelo:tramo_0"}}
+    assert cities_without_lodging(diagnostics) == {"NYC"}
+    assert cities_without_lodging({"infeasible_skeletons": "basura"}) == set()
+    facts = legal_facts(req, {}, SEED_RULES, cities_without_lodging(diagnostics))
+    assert [(f.city, f.source) for f in facts] == [("NYC", "oficial")]  # el fixture no trae nombres
+    assert legal_facts(req, {}, SEED_RULES) == []  # sin ciudad sin alojamiento, no se habla de normas
+    assert legal_facts(req.model_copy(update={"pax": 2}), {}, SEED_RULES, {"NYC"}) == []  # sin alquileres en juego

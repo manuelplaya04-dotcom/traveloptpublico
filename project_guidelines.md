@@ -433,6 +433,10 @@ evita que vuelva. **Antes de cerrar una iteración se leen las reglas de esta ta
 | 7 | 2026-12-04 | Datos guardados incompletos o corruptos podían llegar a un componente y lanzar | Itinerarios, clima, traslados, actividades y el pedido de la pantalla de espera se casteaban sin validar | `lib/itineraries.ts`, `lib/offers.ts` y `TripPreview.tsx` con zod; descartan lo inválido | `itineraries.test.ts`, `offers.test.ts` (forma real del motor) |
 | 8 | 2026-11-21 | Se gastaron ~54 búsquedas reales de SerpApi en una corrida de E2E | Al matar `uvicorn --reload` en Windows quedan workers `multiprocessing` con el puerto 8000; seguía un motor en modo `hybrid` | Proceso: matar también los workers y verificar el modo antes de testear | Regla 4 (manual) |
 | 9 | 2026-12-04 | E2E intermitente en WebKit con la suite completa ("el carrito no confía en precios guardados") | Carrera del test, no de la app: inyectaba el storage apenas se veía el total, pero el carrito guarda su estado en un efecto posterior al pintado y, con carga, lo pisaba | `golden.spec.ts`: espera a que la clave del carrito exista en `sessionStorage` antes de inyectar | El mismo test, en la suite completa de WebKit |
+| 10 | 2026-12-09 | Búsqueda Filadelfia + Nueva York + Orlando sin actividades ("No pudimos consultar las actividades") | Wikidata se consultaba ciudad por ciudad, en serie, dentro del plazo de 4 s de los datos no críticos: con 3 ciudades se pasaba y se perdían también las curadas, que no usan la red | `curated.py`: ciudades en paralelo con plazo propio (`PLACES_BUDGET_S`); la que no llega sale sin lugares y la consulta sigue de fondo | `test_curated.py` (Wikidata lento en 3 ciudades, consulta en paralelo) |
+| 11 | 2026-12-09 | La explicación decía "aflojar la cocina tampoco alcanza" sin que fuera cierto | Los contrafactuales corrían el optimizador sin los faltantes de la corrida: sin actividades, exigían igual los imperdibles y todo cambio salía imposible | `explain/service.py` usa `degraded_kinds` (el mismo que el optimizador); caché de hechos `v4` | `test_explain.py` (contrafactual con actividades caídas) |
+| 12 | 2026-12-09 | Nueva York sin alojamiento con "Exigir cocina" (5 viajeros) | El recorte de cuota "solo hoteles" se aplicaba aunque ningún hotel pudiera cumplir (no informan cocina); además se pagaba la búsqueda de alquileres de NYC, que Local Law 18 descarta entera por debajo de 30 noches | `quota_plan.py`: `rentals` solo si un hotel puede cumplir; `hotels.py`: no se busca un alquiler que la norma descartaría; la explicación cuenta la norma igual (`legal_facts`) | `test_quota_chaos.py`, `test_hotels_serpapi.py`, `test_legal.py` |
+| 13 | 2026-12-09 | El primer consejo era "Bajá la cantidad mínima de baños" sin descartes por baños | El consejo genérico de "sin alojamiento" pesaba más que el motivo concreto del embudo | `lib/suggestions.ts`: la fecha imposible suma peso a los descartes de su módulo; el genérico solo si no hay uno concreto | `market.test.ts` |
 
 **Reglas preventivas:**
 1. **Ningún filtro duro invisible.** Toda restricción que descarta opciones tiene que poder verse y cambiarse en la
@@ -450,3 +454,9 @@ evita que vuelva. **Antes de cerrar una iteración se leen las reglas de esta ta
    pedido. Un build de producción también se sirve en `http://localhost` para probar.
 7. **Foco explícito:** al cerrar un diálogo o un panel, el foco vuelve por código al control que lo abrió. No se depende
    de la restauración nativa del navegador.
+8. **Un recorte de cuota busca menos, nunca cambia la respuesta.** Antes de sumar o aplicar un recorte, verificar que
+   lo que queda pueda cumplir las restricciones duras del pedido; si no, ese recorte no aplica.
+9. **Un dato no crítico tiene plazo propio por debajo del plazo total**, y lo que no depende de la red (catálogos
+   curados) nunca se pierde porque una consulta externa se demoró. Consultas independientes, en paralelo.
+10. **La explicación resuelve el mismo problema que la búsqueda:** mismas ofertas, misma solicitud efectiva y mismos
+    faltantes. Si cambia cómo se calculan los hechos, se sube la versión de su caché.

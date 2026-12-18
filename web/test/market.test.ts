@@ -54,9 +54,28 @@ describe("sin opciones: qué flexibilizar", () => {
       rejections: { "lodging.bathrooms": ["a", "b"], "flight.too_many_stops": ["x"] },
       infeasible_skeletons: { s1: "sin_vuelo:tramo_0", s2: "sin_vuelo:tramo_1" }, warnings: [],
     });
-    expect(tips[0]).toMatch(/escalas/); // lo que hizo imposible cada fecha pesa más
+    expect(tips[0]).toMatch(/Permití al menos 1 escala/); // lo que hizo imposible cada fecha pesa más, con su motivo concreto
     expect(tips).toContain("Bajá la cantidad mínima de baños.");
     expect(new Set(tips).size).toBe(tips.length);
     expect(suggestions(undefined)).toEqual([]);
+  });
+
+  it("sin alojamiento: el consejo sale del motivo real, no del genérico de baños (incidente NYC con cocina)", async () => {
+    const { suggestions } = await import("../lib/suggestions");
+    const tips = suggestions({
+      rejections: {
+        "lodging.kitchen_unknown": Array.from({ length: 31 }, (_, i) => `h${i}`),
+        "lodging.capacity": ["r1", "r2", "r3"],
+      },
+      infeasible_skeletons: { s1: "sin_alojamiento:NYC", s2: "sin_alojamiento:NYC" }, warnings: [],
+    });
+    expect(tips[0]).toMatch(/Exigir cocina/);
+    expect(tips.join(" ")).not.toMatch(/baños o sumá noches/);
+  });
+
+  it("sin descartes concretos del módulo, queda el consejo genérico", async () => {
+    const { suggestions } = await import("../lib/suggestions");
+    const tips = suggestions({ rejections: {}, infeasible_skeletons: { s1: "sin_alojamiento:NYC" }, warnings: [] });
+    expect(tips).toEqual(["Bajá la cantidad mínima de baños o sumá noches: no hay alojamiento que cumpla."]);
   });
 });

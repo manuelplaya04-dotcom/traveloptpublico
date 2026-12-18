@@ -17,15 +17,16 @@ from pydantic import BaseModel
 
 from app.domain.models import OfferSet, TripRequest
 from app.domain.legal import SEED_RULES, LegalRules
-from app.explain.facts import (FunnelFacts, build_facts, legal_facts, rejection_counts, relaxation_fact,
-                               relaxed_requests)
+from app.explain.facts import (FunnelFacts, build_facts, cities_without_lodging, legal_facts, rejection_counts,
+                               relaxation_fact, relaxed_requests)
 from app.explain.gemini import GeminiExplainer, ExplanationUnavailable
 from app.explain.integrity import fallback_text, violations
+from app.optimizer.service import degraded_kinds
 from app.optimizer.solver import optimize
 from app.services.alerts import report
 from app.services.cache import Cache, cache_key, cached_entry
 
-FACTS_VERSION = "explain-facts-v3"
+FACTS_VERSION = "explain-facts-v4"  # v4: contrafactuales con los faltantes de la corrida y normas sin búsqueda (2026-12-09)
 CACHE_TTL_S = 30 * 24 * 3600  # lo mismo que vive la búsqueda (retención de 30 días)
 
 
@@ -37,15 +38,18 @@ class Explanation(BaseModel):
 
 async def compute_facts(req: TripRequest, summary: dict, offers: OfferSet, slots: asyncio.Semaphore,
                         legal: LegalRules = SEED_RULES) -> FunnelFacts:
-    """Corre el optimizador una vez por restricción aflojada, sobre las mismas ofertas (ninguna API externa)."""
+    """Corre el optimizador una vez por restricción aflojada, sobre las mismas ofertas (ninguna API externa) y con
+    los mismos faltantes que la corrida: sin actividades, los imperdibles no se exigen (como en la búsqueda real)."""
     counts = rejection_counts(summary.get("diagnostics"))
+    degraded = degraded_kinds(summary)
     relaxations = []
     for lever, current, proposed, relaxed in relaxed_requests(req, counts):
         async with slots:  # mismo tope de CP-SAT simultáneos que las búsquedas
-            res = await asyncio.to_thread(optimize, relaxed, offers, "cpsat")
+            res = await asyncio.to_thread(optimize, relaxed, offers, "cpsat", degraded)
         best = res.itineraries[0].total_minor if res.itineraries else None
         relaxations.append(relaxation_fact(lever, current, proposed, best))
-    return build_facts(req, summary, relaxations, legal_facts(req, counts, legal))
+    blocked = cities_without_lodging(summary.get("diagnostics"))
+    return build_facts(req, summary, relaxations, legal_facts(req, counts, legal, blocked))
 
 
 async def explain(run_id: str, req: TripRequest, summary: dict, load_offers: Callable[[], Awaitable[OfferSet]],
