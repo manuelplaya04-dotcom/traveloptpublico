@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     max_runs_per_client_hour: int = 20  # por conexión (IP seudonimizada por la web); varias sesiones comparten red
     max_active_runs_total: int = 20  # tope global: cada sesión anónima es un user_id nuevo
     max_weather_requests_per_user_hour: int = 30
+    max_benchmarks_per_user_hour: int = 60  # "Mejorar mi plan actual": sin consultas pagas, pero corre CP-SAT y el LLM
     max_client_errors_per_user_hour: int = 20  # reportes de errores del navegador (no deben poder inundar la base)  # "Ver más" del clima (ya cacheado por ciudad)
 
     @property

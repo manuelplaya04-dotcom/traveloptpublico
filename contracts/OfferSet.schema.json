@@ -200,6 +200,38 @@
           "title": "Carrier",
           "type": "string"
         },
+        "segments": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FlightSegment"
+              },
+              "maxItems": 8,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Segments"
+        },
+        "layovers": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Layover"
+              },
+              "maxItems": 7,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Layovers"
+        },
         "price_per_pax_minor": {
           "minimum": 0,
           "title": "Price Per Pax Minor",
@@ -266,6 +298,94 @@
         "seats_available"
       ],
       "title": "FlightOffer",
+      "type": "object"
+    },
+    "FlightSegment": {
+      "description": "Un vuelo del itinerario, tal como lo informa el proveedor. Nada se completa por inferencia.",
+      "properties": {
+        "flight_number": {
+          "pattern": "^[A-Z0-9]{2} ?\\d{1,4}[A-Z]?$",
+          "title": "Flight Number",
+          "type": "string"
+        },
+        "airline": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Airline"
+        },
+        "origin": {
+          "pattern": "^[A-Z]{3}$",
+          "title": "Origin",
+          "type": "string"
+        },
+        "destination": {
+          "pattern": "^[A-Z]{3}$",
+          "title": "Destination",
+          "type": "string"
+        }
+      },
+      "required": [
+        "flight_number",
+        "origin",
+        "destination"
+      ],
+      "title": "FlightSegment",
+      "type": "object"
+    },
+    "Layover": {
+      "description": "Escala entre dos segmentos. `airport` None: el proveedor no dijo dónde (se muestra como no informado).",
+      "properties": {
+        "airport": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Airport"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "duration_min": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Min"
+        }
+      },
+      "title": "Layover",
       "type": "object"
     },
     "LodgingOffer": {

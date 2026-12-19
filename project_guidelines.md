@@ -44,17 +44,17 @@ Dado que el orquestador depende de múltiples APIs externas, implementa patrones
 
 ---
 
-## Estado de cumplimiento (revisión 2026-11-13)
+## Estado de cumplimiento (revisión 2026-12-19)
 
 ✅ cumple · ◐ parcial · ☐ pendiente
 
 | Norma | Punto | Estado | Evidencia o hueco |
 |---|---|---|---|
 | 1 | BOLA/BOPLA con RLS | ✅ | RLS por `auth.uid()`, sin escritura desde el navegador, pgTAP 10/10 |
-| 1 | Cuotas y rate limit | ✅ | Corridas por usuario, por conexión (IP seudonimizada, decisión 17) y global (Postgres), clima 30/h, n8n con concurrencia, timeout y payload acotados, PostgREST `max_rows` |
+| 1 | Cuotas y rate limit | ✅ | Auditorías de plan 60/h por usuario (decisión 27). Corridas por usuario, por conexión (IP seudonimizada, decisión 17) y global (Postgres), clima 30/h, n8n con concurrencia, timeout y payload acotados, PostgREST `max_rows` |
 | 1 | XSS y CSP | ✅ | React escapa, `safeHref` único en `web/lib/links.ts` (solo https, sin credenciales, sin dominios reservados de relleno; con tests), CSP con nonce por request y `strict-dynamic`, sin `unsafe-inline` en scripts (decisión 9) |
 | 1 | SSRF con lista blanca | ✅ | `check_egress` en el cliente HTTP del motor, sin redirecciones, URL del motor validada en n8n |
-| 2 | Pydantic en entrada y salida | ✅ | Modelo canónico, `extra="forbid"` en `/v1/runs`. `CityPlan.name` con patrón de solo letras (sin marcado), espejado en zod |
+| 2 | Pydantic en entrada y salida | ✅ | Modelo canónico, `extra="forbid"` en `/v1/runs` y en `/v1/runs/{id}/benchmark` (`Plan`, espejado en zod y probado contra `contracts/Plan.schema.json`). Los contratos exportados se prueban contra los modelos (`test_contracts.py`). `CityPlan.name` con patrón de solo letras (sin marcado), espejado en zod |
 | 2 | Tipado estático riguroso | ✅ | `mypy` (con plugin de Pydantic y `check_untyped_defs`) sin errores, en el CI y en el gate 3 |
 | 2 | Error Trigger global en n8n | ◐ | WF-02 existe; falta la notificación real (necesita la cuenta de email del proyecto, en el deploy). En producción sin n8n: errores de render del navegador a `client_errors` vía el motor (límite por usuario, retención 30 días) |
 | 2 | Sin credenciales hardcodeadas | ✅ | Almacén de credenciales de n8n, gitleaks en el CI, gate de secretos en el bundle |
@@ -64,14 +64,14 @@ Dado que el orquestador depende de múltiples APIs externas, implementa patrones
 | 3 | Hash maps en el motor | ✅ | Revisado: el solver indexa vuelos por (origen, destino, fecha), alojamiento por estadía y actividades por ciudad, y memoiza tramos y estadías compartidos entre esqueletos. Los bucles anidados recorren solo aeropuertos × fechas de un tramo (pocas combinaciones) con búsqueda O(1) |
 | 3 | Índices SQL | ✅ | `search_runs (user_id, created_at)`, corridas activas, PK compuestas en ofertas e itinerarios. Revisar al pasar a modo live |
 | 3 | Caché del historial de clima | ✅ | `api_cache` por coordenadas, sin vencimiento para el histórico |
-| 3 | Lazy loading en el frontend | ✅ | `next/dynamic` en el dashboard por ciudad, el checkout, el detalle del clima y el mapa; la versión de impresión se monta al imprimir. CLS 0 en Optimizar → resultado; accesibilidad auditada con axe-core en los E2E |
+| 3 | Lazy loading en el frontend | ✅ | `next/dynamic` en el panel de auditoría (solo corridas con plan), el dashboard por ciudad, el checkout, el detalle del clima y el mapa; la versión de impresión se monta al imprimir. CLS 0 en Optimizar → resultado; accesibilidad auditada con axe-core en los E2E |
 | 3 | Re-renders en interacciones de UI | ✅ | Carrusel: el estado de las flechas vive en un subcomponente (scroll pasivo agrupado por frame), la fila no se redibuja. "Ver en mapa": bus fuera de React, solo se redibuja la capa de resaltado del mapa; animación nativa de Leaflet. E2E de integración lista↔mapa (sin requests nuevas, sin tocar la selección, consola limpia). Presupuesto de rendimiento automático en el CI (`web/perf`, decisión 23): falla si el modal pierde cuadros o la portada bloquea el hilo |
 | 3 | Llamadas concurrentes | ✅ | `Promise.all` en el planner, `asyncio.gather` en el clima, 5 extracciones en paralelo en n8n |
 | 4 | Exponential backoff | ✅ | Reintentos con jitter y respeto de `Retry-After` |
 | 4 | Circuit breaker | ✅ | Por proveedor: se abre tras 5 fallas seguidas (red, timeout, 429, 5xx), 30 s de enfriamiento, prueba semiabierta |
 | 4 | Timeout de 4 s para APIs no críticas | ✅ | `NONCRITICAL_DEADLINE_S=4` para clima y actividades (extracción y "Ver más"); la consulta sigue en segundo plano y calienta el caché |
-| 1 | Cuota de proveedores pagos por uso | ✅ | SerpApi (vuelos y hoteles, 250/mes): caché primero (30 min / 24 h), tope de búsquedas por corrida, limitador de cuenta compartido y medidor de cuota (`account.json`); agotada, modo histórico o error controlado `quota_exhausted` (decisión 10) |
-| 1 | SSRF en la web | ✅ | Los fetch del servidor Next van a hosts fijos (tiles OSM; la cotización del dólar la trae el motor, con su lista blanca) o a una lista cerrada de hosts de fotos (`lib/photo.ts`, sin redirecciones, solo imagen, tamaño máximo) |
+| 1 | Cuota de proveedores pagos por uso | ✅ | La auditoría de un plan no consulta proveedores: compara contra las ofertas ya guardadas de la corrida y el plan nunca entra al pedido ni a una clave de caché (decisión 27). SerpApi (vuelos y hoteles, 250/mes): caché primero (30 min / 24 h), tope de búsquedas por corrida, limitador de cuenta compartido y medidor de cuota (`account.json`); agotada, modo histórico o error controlado `quota_exhausted` (decisión 10) |
+| 1 | SSRF en la web | ✅ | Los links del plan se leen en el navegador, sin pedir nada a la red (`lib/planLink.ts`: solo https público, sin IP literal ni dominios reservados; el motor repite la validación). Los fetch del servidor Next van a hosts fijos (tiles OSM; la cotización del dólar la trae el motor, con su lista blanca) o a una lista cerrada de hosts de fotos (`lib/photo.ts`, sin redirecciones, solo imagen, tamaño máximo) |
 | 4 | Alertas operativas | ✅ | `app/services/alerts.py`: log JSON + webhook asíncrono (secreto, hosts en lista blanca), throttling de 1 aviso por tipo cada 15 min, contexto sin PII |
 | 4 | Degradación elegante | ✅ | Clima o actividades caídos: el motor responde 200, marca `summary.degraded` de forma atómica y el optimizador sigue con vuelos y alojamiento. Advertencias `clima_no_disponible` / `actividades_no_disponibles`, aviso en la interfaz y etiqueta por actividad |
 
@@ -414,6 +414,45 @@ Dado que el orquestador depende de múltiples APIs externas, implementa patrones
     no se pudo ejecutar en esta máquina (`browserType.launch: spawn UNKNOWN`, el sistema bloquea el binario descargado);
     no se tocó la configuración de seguridad de Windows. El CI sigue en Chromium y la regla de abajo pide WebKit antes de
     cada release.
+27. **"Mejorar mi plan actual": auditoría del plan de la persona (2026-12-19):** se pidió un segundo modo que compare
+    un itinerario existente (vuelos, alojamiento, actividades con link, precio, moneda y estado) contra lo que encuentra
+    el motor, sin romper "Armar viaje desde cero".
+    - **Primero el viaje, después el plan.** El selector de modo (radios nativos, WCAG AA) está al inicio del formulario.
+      En modo auditoría los pasos son Destinos, Fechas y viajeros, Preferencias y **Tu plan**: las validaciones de
+      siempre (anticipación mínima, noches, normas locales) corren antes de cargar ítems, y cada ítem nuevo llega
+      pre-llenado con el próximo tramo o estadía (marcado "pre-llenado").
+    - **El plan no entra al pedido.** La web crea una corrida normal con la etapa 1 y guarda el plan en este navegador
+      (`localStorage`, por corrida, últimos 10). La página de resultados llama `POST /api/benchmark` →
+      motor `POST /v1/runs/{id}/benchmark` (solo el dueño; 409 si la corrida no terminó). El motor compara contra las
+      ofertas ya guardadas: **cero consultas a proveedores**, y cambiar solo precio o estado ("Solo mirando" / "Ya
+      comprado") reusa todo. Por eso el precio de referencia nunca forma parte de una clave de caché.
+    - **Mismas reglas que el optimizador.** Vuelos con `flight_rejection` y `flight_cost` (valijas), alojamiento con las
+      combinaciones de unidades de CP-SAT por oferta (`lodging_options`), actividades con el filtro de clima; la entrada en
+      boletería no se compara. Códigos de ciudad (NYC) y metropolitanos (BUE = EZE/AEP) equivalen a sus aeropuertos.
+    - **Veredictos determinísticos:** *Más barata* si el ahorro es al menos `max(USD 10, 2 %)` del precio del plan
+      (`MIN_SAVING_MINOR`, `MIN_SAVING_BPS`); comprado con penalidad conocida, se usa el ahorro neto; con penalidad
+      desconocida, el veredicto lleva la advertencia y ese ahorro no se suma al "ahorro posible". *Mejor alternativa*
+      solo con una mejora medible sobre datos que la persona cargó (menos escalas, +0,5 de puntuación, cocina cuando se
+      exige, cumplir la norma local). *Mantener* con su motivo. *Sin comparación* con el motivo y la lista de datos que
+      faltan: un campo que no se cargó viaja como `null` y nunca se completa con un supuesto.
+    - **Moneda:** el plan puede estar en USD, ARS o EUR. Se normaliza a centavos de USD con enteros y redondeo half-up:
+      ARS al dólar tarjeta (el mismo de `ars_rates`), EUR por cruce oficial EUR/USD de dolarapi (`/v1/cotizaciones`,
+      partes por millón). Caché de 30 min y respaldo de 24 h marcado "última guardada"; sin cotización, el ítem queda
+      `fx_unavailable`, nunca con una tasa inventada. Un plan todo en USD no consulta nada. La moneda original solo se
+      muestra.
+    - **Links sin red.** `lib/planLink.ts` lee la URL en el navegador (Google Flights, Skyscanner, Kayak, Despegar,
+      Booking, Airbnb, Vrbo, Expedia, GetYourGuide, Viator) y devuelve qué campos detectó y cuáles faltan. El precio
+      nunca sale del link. Solo `https://` con host público (sin IP literal, `localhost` ni dominios reservados); el motor
+      repite la validación (`PublicLink`) y rechaza con 422.
+    - **Explicación:** el LLM recibe solo hechos calculados (`AuditFacts`), sin texto libre de la persona (nombres,
+      aerolínea, links). Pasa por `common_violations` (extraído de `integrity.py`, compartido con el embudo) más
+      `audit_violations` (prohíbe prometer reembolsos o "cancelar gratis"); si falla, plantilla. Caché por hash de hechos.
+    - **Contratos:** `contracts/Plan.schema.json` nuevo; `TripRequest` y `OfferSet` se re-exportaron (estaban desfasados,
+      post-mortem 16).
+    - Cobertura: 80 tests del motor (veredictos con números exactos, umbrales, penalidad, FX, links inseguros,
+      determinismo, integridad del LLM, API, y las 32+ ciudades del catálogo en USD/ARS/EUR con su regla legal), 78 de la
+      web (links, montos, pre-llenado, contrato, catálogo completo) y 4 E2E con axe (Chromium y WebKit), incluido el caso
+      golden: ahorro exacto de USD 350.00 y USD 632.50, y re-auditar con penalidad sin crear otra búsqueda.
 
 ---
 
@@ -438,6 +477,8 @@ evita que vuelva. **Antes de cerrar una iteración se leen las reglas de esta ta
 | 12 | 2026-12-09 | Nueva York sin alojamiento con "Exigir cocina" (5 viajeros) | El recorte de cuota "solo hoteles" se aplicaba aunque ningún hotel pudiera cumplir (no informan cocina); además se pagaba la búsqueda de alquileres de NYC, que Local Law 18 descarta entera por debajo de 30 noches | `quota_plan.py`: `rentals` solo si un hotel puede cumplir; `hotels.py`: no se busca un alquiler que la norma descartaría; la explicación cuenta la norma igual (`legal_facts`) | `test_quota_chaos.py`, `test_hotels_serpapi.py`, `test_legal.py` |
 | 13 | 2026-12-09 | El primer consejo era "Bajá la cantidad mínima de baños" sin descartes por baños | El consejo genérico de "sin alojamiento" pesaba más que el motivo concreto del embudo | `lib/suggestions.ts`: la fecha imposible suma peso a los descartes de su módulo; el genérico solo si no hay uno concreto | `market.test.ts` |
 | 14 | 2026-12-18 | Producción entera caída: la página abría pero ninguna búsqueda andaba | Supabase pausó el proyecto gratuito por 7 días sin actividad de su API (las consultas directas del motor a Postgres no cuentan) y el motor se cuelga al arrancar sin base. Coincidió con un incidente de Render en el plan gratuito, que ocultó la causa | `app/api/keepalive` + cron diario en `vercel.json`: lectura mínima por REST; 503 si la base no responde | `keepalive.test.ts` |
+| 15 | 2026-12-19 | Los errores del formulario se anunciaban como una lista rota para lectores de pantalla (axe `listitem`) | `role="alert"` puesto en la `<ul>`: reemplaza el rol de lista y los `<li>` quedan sin padre válido. Ningún E2E corría axe con errores a la vista | `OnboardingModal.tsx`: el rol va en un contenedor y la lista adentro | `audit.spec.ts` (axe con el error de la etapa del plan visible) |
+| 16 | 2026-12-19 | `contracts/TripRequest.schema.json` y `OfferSet.schema.json` no tenían la franja horaria opcional ni los segmentos | Se cambiaron los modelos el 2026-11-19 sin re-exportar; ningún test comparaba el JSON con el modelo | Re-exportados; `export_contracts.MODELS` | `test_contracts.py` |
 
 **Reglas preventivas:**
 1. **Ningún filtro duro invisible.** Toda restricción que descarta opciones tiene que poder verse y cambiarse en la
@@ -462,3 +503,9 @@ evita que vuelva. **Antes de cerrar una iteración se leen las reglas de esta ta
 10. **La explicación resuelve el mismo problema que la búsqueda:** mismas ofertas, misma solicitud efectiva y mismos
     faltantes. Si cambia cómo se calculan los hechos, se sube la versión de su caché.
 11. **Ante una caída en producción, revisar cada dependencia por separado** (web, motor, base, proveedor) antes de atribuirla a una sola: `npx supabase projects list` muestra si la base está `INACTIVE`. Todo servicio gratuito que se pausa por inactividad necesita un keepalive que use la vía que el proveedor cuenta como actividad.
+12. **Un rol ARIA no va sobre un elemento con semántica propia** (`<ul>`, `<button>`, `<table>`): va en un contenedor.
+    Los E2E corren axe también con los mensajes de error visibles, no solo con el formulario limpio.
+13. **Lo que la persona carga para comparar no entra al pedido ni a una clave de caché de proveedores.** Las
+    comparaciones se hacen contra las ofertas ya guardadas; si cambian solo datos de la persona, no hay consulta paga.
+14. **Un modelo del contrato que cambia se re-exporta en el mismo commit** (`uv run python -m scripts.export_contracts`);
+    `test_contracts.py` lo exige.

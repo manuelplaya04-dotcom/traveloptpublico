@@ -25,6 +25,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.benchmark.models import Plan
+from app.benchmark.service import plan_fx, run_benchmark
 from app.domain.legal import LegalRules
 from app.domain.models import CASE_KEY_PATTERN, TripRequest
 from app.explain.gemini import GeminiExplainer
@@ -82,6 +84,7 @@ async def lifespan(app: FastAPI):
     alerts.configure(s.alert_webhook_url.get_secret_value() if s.alert_webhook_url else None, app.state.http, s.env)
     app.state.weather_limit = SlidingWindow(s.max_weather_requests_per_user_hour, 3600)
     app.state.client_error_limit = SlidingWindow(s.max_client_errors_per_user_hour, 3600)
+    app.state.benchmark_limit = SlidingWindow(s.max_benchmarks_per_user_hour, 3600)
     app.state.tasks = set()
     app.state.optimize_slots = asyncio.Semaphore(s.max_concurrent_optimizations)
     if s.orchestrator == "inprocess":
@@ -625,13 +628,44 @@ async def run_explanation(run_id: UUID, uid: UUID, request: Request, repo: Repos
         raise HTTPException(404, {"code": "run_not_found"})
     if run.status != "infeasible":
         raise HTTPException(409, {"code": "invalid_state", "status": run.status})
-    s = get_settings()
-    explainer = GeminiExplainer(s.gemini_api_key.get_secret_value(), s.gemini_model, request.app.state.http,
-                                s.explain_timeout_s) if s.gemini_api_key else None
     out = await explain_run(str(run.id), effective_request(run.request, run.summary), run.summary or {},
                             lambda: repo.load_offers(run.id), request.app.state.cache,
-                            request.app.state.optimize_slots, explainer, await current_legal_rules(request.app, repo))
+                            request.app.state.optimize_slots, _explainer(request),
+                            await current_legal_rules(request.app, repo))
     return out.model_dump(mode="json")
+
+
+def _explainer(request: Request) -> GeminiExplainer | None:
+    s = get_settings()
+    return GeminiExplainer(s.gemini_api_key.get_secret_value(), s.gemini_model, request.app.state.http,
+                           s.explain_timeout_s) if s.gemini_api_key else None
+
+
+class BenchmarkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    uid: UUID
+    plan: Plan
+
+
+@app.post("/v1/runs/{run_id}/benchmark", dependencies=[Depends(require_key)])
+async def benchmark_run(run_id: UUID, body: BenchmarkIn, request: Request, repo: Repository = Depends(repo_dep)):
+    """Modo "Mejorar mi plan actual": compara el plan de la persona contra las ofertas YA guardadas de su búsqueda
+    (solo su dueño). El plan no entra al pedido ni a ninguna clave de caché de proveedores: volver a auditar con otro
+    precio u otro estado no hace ninguna consulta paga. Siempre 200 con el reporte; la explicación, por reglas si el
+    LLM no está o falla."""
+    run = await repo.get_run(str(run_id))
+    if run is None or run.user_id != str(body.uid):
+        raise HTTPException(404, {"code": "run_not_found"})
+    if run.status not in ("done", "infeasible"):
+        raise HTTPException(409, {"code": "invalid_state", "status": run.status})
+    if not request.app.state.benchmark_limit.allow(str(body.uid)):
+        raise HTTPException(429, {"code": "rate_limited", "scope": "benchmark"}, headers={"Retry-After": "60"})
+    st = request.app.state
+    offers, legal, fx = await asyncio.gather(repo.load_offers(run.id), current_legal_rules(request.app, repo),
+                                             plan_fx(body.plan, st.http, st.cache))
+    rep, explanation = await run_benchmark(effective_request(run.request, run.summary), offers, body.plan, legal, fx,
+                                           st.optimize_slots, st.cache, _explainer(request))
+    return {**rep.model_dump(mode="json"), "explanation": explanation.model_dump(mode="json")}
 
 
 @app.get("/v1/runs/{run_id}/price-advice", dependencies=[Depends(require_key)])

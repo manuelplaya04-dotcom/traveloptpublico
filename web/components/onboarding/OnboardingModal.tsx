@@ -2,21 +2,29 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import ModeSwitch from "@/components/onboarding/ModeSwitch";
 import StepDates from "@/components/onboarding/StepDates";
 import StepDestinations from "@/components/onboarding/StepDestinations";
 import ServiceToggles from "@/components/onboarding/ServiceToggles";
+import StepPlan from "@/components/onboarding/StepPlan";
 import StepPreferences from "@/components/onboarding/StepPreferences";
 import GuidedTour from "@/components/tour/GuidedTour";
 import { ONBOARDING_TOUR } from "@/lib/tour";
 import Button from "@/components/ui/Button";
 import Stepper from "@/components/ui/Stepper";
+import { saveAuditPlan, toPlan, validatePlan, type Draft, type Mode } from "@/lib/audit";
 import type { Constraints, Services } from "@/lib/contracts";
 import { buildTripRequest, initialState, toggleCity, validate, withCities, type CityStop, type OnboardingState, type StepErrors } from "@/lib/onboarding";
 import { COLD_START_AFTER_MS, COLD_START_NOTICE } from "@/lib/format";
 import { createRun, runErrorMessage } from "@/lib/runs";
 
-const STEPS = ["Destinos", "Fechas y viajeros", "Preferencias"] as const;
-const STEP_KEYS: (keyof StepErrors)[] = ["destinations", "dates", "preferences"];
+// "Mejorar mi plan actual" suma una etapa al final: primero se define el viaje (destinos, fechas, viajeros y
+// condiciones, con las mismas validaciones) y recién después se cargan los ítems del plan a auditar.
+const STEPS: Record<Mode, string[]> = {
+  scratch: ["Destinos", "Fechas y viajeros", "Preferencias"],
+  audit: ["Destinos", "Fechas y viajeros", "Preferencias", "Tu plan"],
+};
+const TRIP_STEP_KEYS: (keyof StepErrors)[] = ["destinations", "dates", "preferences"];
 
 // Pantalla 2: onboarding en un <dialog> nativo (foco atrapado, Esc cierra, el foco vuelve al CTA).
 export default function OnboardingModal({ session, open, onClose }: { session: number; open: boolean; onClose: () => void }) {
@@ -25,6 +33,8 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
   // Sin fecha al prerenderizar (Next no admite `new Date()` en el build): cada apertura llama a resetState, que pone
   // "hoy" ya en el navegador de la persona.
   const [s, setS] = useState<OnboardingState>(() => initialState(""));
+  const [mode, setMode] = useState<Mode>("scratch");
+  const [items, setItems] = useState<Draft[]>([]);
   const [step, setStep] = useState(0);
   const [shown, setShown] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -35,6 +45,8 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
   // Vuelve TODO el formulario a su estado inicial: datos (hoy, sin destinos), paso, errores y estado de carga.
   function resetState() {
     setS(initialState());
+    setMode("scratch");
+    setItems([]);
     setStep(0);
     setShown([]);
     setBusy(false);
@@ -80,8 +92,16 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
   const setServices = useCallback((services: Services) => set({ services }), [set]);
   const setOptimizeOrder = useCallback((optimizeOrder: boolean) => set({ optimizeOrder }), [set]);
 
+  const steps = STEPS[mode];
+  // Errores de cada paso, en orden: los tres del viaje y, en modo auditoría, el plan.
+  const stepErrors = (): string[][] => {
+    const trip = validate(s);
+    const out = TRIP_STEP_KEYS.map((k) => trip[k]);
+    return mode === "audit" ? [...out, validatePlan(items, s.services)] : out;
+  };
+
   function next() {
-    const errs = validate(s)[STEP_KEYS[step]];
+    const errs = stepErrors()[step];
     setShown(errs);
     if (errs.length === 0) setStep(step + 1);
   }
@@ -98,21 +118,25 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
 
   async function submit() {
     if (busy) return; // doble click: una sola corrida
-    const all = validate(s);
-    const firstBad = STEP_KEYS.findIndex((k) => all[k].length > 0);
+    const all = stepErrors();
+    const firstBad = all.findIndex((errs) => errs.length > 0);
     if (firstBad >= 0) {
       setStep(firstBad);
-      setShown(all[STEP_KEYS[firstBad]]);
+      setShown(all[firstBad]);
       return;
     }
+    const plan = mode === "audit" ? toPlan(items) : null;
     setBusy(true);
     setShown([]);
     const timer = setTimeout(() => setSlow(true), COLD_START_AFTER_MS);
     const ctl = new AbortController();
     inflight.current = ctl;
     try {
+      // El plan no viaja en la búsqueda (no entra a ninguna clave de caché de proveedores): queda en este navegador y
+      // la página de resultados lo compara contra las ofertas de la corrida.
       const runId = await createRun(buildTripRequest(s), ctl.signal);
       if (ctl.signal.aborted) return;
+      if (plan) saveAuditPlan(runId, plan);
       startNavigation(() => router.push(`/runs/${runId}`)); // `busy` sigue activo hasta que se navega
     } catch (e) {
       if (ctl.signal.aborted) return; // cancelado por la persona: no hay nada que mostrar
@@ -125,7 +149,8 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
     }
   }
 
-  const last = step === STEPS.length - 1;
+  const last = step === steps.length - 1;
+  const busyLabel = mode === "audit" ? "Comparando…" : "Optimizando…";
   return (
     <dialog
       ref={ref}
@@ -139,20 +164,23 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
         <header className="space-y-6 border-b border-line px-6 pb-6 pt-6 sm:px-8">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 id="onboarding-title" className="font-display text-2xl font-black tracking-tight">Armemos tu viaje</h2>
-              <p className="mt-1 text-sm text-muted">Paso {step + 1} de {STEPS.length} · <span className="font-medium text-ink">{STEPS[step]}</span></p>
+              <h2 id="onboarding-title" className="font-display text-2xl font-black tracking-tight">
+                {mode === "audit" ? "Mejoremos tu plan" : "Armemos tu viaje"}
+              </h2>
+              <p className="mt-1 text-sm text-muted">Paso {step + 1} de {steps.length} · <span className="font-medium text-ink">{steps[step]}</span></p>
             </div>
             <button type="button" aria-label="Cerrar" disabled={busy} onClick={handleClose}
               className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-ink">
               ✕
             </button>
           </div>
-          <div data-tour="stepper"><Stepper steps={[...STEPS]} current={step} /></div>
+          <div data-tour="stepper"><Stepper steps={steps} current={step} /></div>
         </header>
 
         <div className="flex-1 overflow-y-auto px-6 py-8 sm:px-8">
           {step === 0 && (
             <div className="space-y-8">
+              <ModeSwitch value={mode} onChange={setMode} />
               <ServiceToggles value={s.services} onChange={setServices} />
               <StepDestinations stops={s.cities} totalNights={s.totalNights} optimizeOrder={s.optimizeOrder}
                 onChange={setCities} onToggle={toggle} onTotalChange={setTotal} onOptimizeOrder={setOptimizeOrder} />
@@ -160,6 +188,10 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
           )}
           {step === 1 && <StepDates s={s} set={set} />}
           {step === 2 && <StepPreferences c={s.constraints} services={s.services} set={setC} />}
+          {step === 3 && mode === "audit" && (
+            <StepPlan items={items} setItems={setItems} trip={s} services={s.services}
+              requireKitchen={s.constraints.require_kitchen ?? false} />
+          )}
 
           {busy && slow && (
             <p role="status" data-testid="cold-start-notice" className="mt-6 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
@@ -167,9 +199,10 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
             </p>
           )}
           {shown.length > 0 && (
-            <ul role="alert" className="mt-6 space-y-1 rounded-2xl bg-red-50 p-4 text-sm text-red-700">
-              {shown.map((m) => <li key={m}>{m}</li>)}
-            </ul>
+            // role="alert" en un contenedor y no en la <ul>: en la lista le quita el rol y sus <li> quedan huérfanos (axe).
+            <div role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-700">
+              <ul className="space-y-1">{shown.map((m) => <li key={m}>{m}</li>)}</ul>
+            </div>
           )}
         </div>
 
@@ -180,7 +213,7 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
           {last ? (
             <Button size="lg" disabled={busy || navigating} aria-busy={busy || navigating} onClick={submit}>
               {(busy || navigating) && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
-              {busy || navigating ? "Optimizando…" : "Optimizar itinerario"}
+              {busy || navigating ? busyLabel : mode === "audit" ? "Comparar mi plan" : "Optimizar itinerario"}
             </Button>
           ) : (
             <Button size="lg" onClick={next}>Siguiente →</Button>

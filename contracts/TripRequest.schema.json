@@ -97,18 +97,32 @@
           "type": "integer"
         },
         "earliest_departure_hour": {
-          "default": 6,
-          "maximum": 23,
-          "minimum": 0,
-          "title": "Earliest Departure Hour",
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 23,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Earliest Departure Hour"
         },
         "latest_arrival_hour": {
-          "default": 23,
-          "maximum": 23,
-          "minimum": 0,
-          "title": "Latest Arrival Hour",
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 23,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Arrival Hour"
         },
         "checked_bags_per_pax": {
           "default": 1,
@@ -268,8 +282,8 @@
         "min_bathrooms": 2,
         "min_bedrooms": 0,
         "max_stops": 1,
-        "earliest_departure_hour": 6,
-        "latest_arrival_hour": 23,
+        "earliest_departure_hour": null,
+        "latest_arrival_hour": null,
         "checked_bags_per_pax": 1,
         "allow_overnight_outbound": true,
         "max_heavy_rain_prob": 0.5,

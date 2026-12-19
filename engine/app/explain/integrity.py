@@ -38,9 +38,9 @@ def _digits(token: str) -> str:
     return re.sub(r"\D", "", token)
 
 
-def violations(text: str, facts: FunnelFacts) -> list[str]:
-    """Lista de problemas del texto respecto de los hechos; vacía si se puede mostrar."""
-    source = facts.model_dump_json()
+def common_violations(text: str, source: str) -> list[str]:
+    """Controles que valen para todo texto generado a partir de hechos en JSON (`source`): largo, formato, números y
+    códigos que no están en los hechos, muletillas. Los usan el embudo y la auditoría del plan."""
     problems: list[str] = []
     if not text.strip():
         problems.append("vacío")
@@ -56,10 +56,16 @@ def violations(text: str, facts: FunnelFacts) -> list[str]:
     for code in sorted(set(_CODE.findall(text))):
         if code not in source:
             problems.append(f"código ausente en los hechos: {code}")
-    if not facts.relaxations and _ALTERNATIVES.search(text):
-        problems.append("habla de alternativas sin que se haya calculado ninguna")
     if _FILLER.search(text):
         problems.append("muletilla o disculpa")
+    return problems
+
+
+def violations(text: str, facts: FunnelFacts) -> list[str]:
+    """Lista de problemas del texto respecto de los hechos del embudo; vacía si se puede mostrar."""
+    problems = common_violations(text, facts.model_dump_json())
+    if not facts.relaxations and _ALTERNATIVES.search(text):
+        problems.append("habla de alternativas sin que se haya calculado ninguna")
     for module, words in _MODULE_WORDS.items():
         if module not in facts.quoted and words.search(text):
             problems.append(f"menciona un módulo no cotizado: {module}")

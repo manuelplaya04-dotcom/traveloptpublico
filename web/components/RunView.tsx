@@ -1,6 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import Funnel from "@/components/Funnel";
 import FunnelExplanation from "@/components/FunnelExplanation";
 import SiteFooter from "@/components/landing/SiteFooter";
@@ -12,12 +14,19 @@ import { suggestions } from "@/lib/suggestions";
 import RetryAlert from "@/components/ui/RetryAlert";
 import Alert from "@/components/ui/Alert";
 import QuotaPanel from "@/components/admin/QuotaPanel";
+import { loadAuditPlan } from "@/lib/audit";
+
+// Solo las búsquedas hechas en modo "Mejorar mi plan actual" cargan el panel de auditoría (carga diferida).
+const AuditPanel = dynamic(() => import("@/components/audit/AuditPanel"), { ssr: false });
+const noSubscription = () => () => {}; // el plan se guarda antes de navegar a esta página: no hay cambios que escuchar
 
 const STEPS = ["queued", "extracting", "optimizing", "done"] as const;
 const STEP_LABEL = { queued: "En cola", extracting: "Buscando ofertas", optimizing: "Optimizando", done: "Listo" };
 
 export default function RunView({ runId }: { runId: string }) {
   const { run, missing, its, itsFailed, retry } = useRun(runId);
+  // El plan a auditar vive en este navegador (nunca en el pedido). En el servidor no hay plan: false, sin desajuste.
+  const auditable = useSyncExternalStore(noSubscription, () => loadAuditPlan(runId) !== null, () => false);
 
   if (!run) {
     return (
@@ -94,6 +103,8 @@ export default function RunView({ runId }: { runId: string }) {
       {degradedNotices(s.degraded).map((n) => (
         <Alert key={n} tone="warning" role="status" compact data-testid="degraded-notice">{n}</Alert>
       ))}
+
+      {auditable && (run.status === "done" || run.status === "infeasible") && <AuditPanel runId={runId} />}
 
       {itsFailed && <RetryAlert message="La búsqueda terminó, pero no pudimos cargar los resultados." onRetry={retry} />}
 

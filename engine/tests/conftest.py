@@ -49,6 +49,7 @@ def api(monkeypatch):
 
     app.state.weather_limit = SlidingWindow(get_settings().max_weather_requests_per_user_hour, 3600)
     app.state.client_error_limit = SlidingWindow(get_settings().max_client_errors_per_user_hour, 3600)
+    app.state.benchmark_limit = SlidingWindow(get_settings().max_benchmarks_per_user_hour, 3600)
     app.state.tasks = set()
     app.state.optimize_slots = asyncio.Semaphore(2)
     return httpx.AsyncClient(

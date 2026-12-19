@@ -48,12 +48,16 @@ class ExplanationUnavailable(RuntimeError):
     """El LLM no respondió a tiempo, rechazó el pedido o devolvió algo que no se puede usar."""
 
 
-def request_body(facts: FunnelFacts) -> dict:
+def body_for(system_prompt: str, user_text: str) -> dict:
     return {
-        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-        "contents": [{"role": "user", "parts": [{"text": f"Hechos del embudo (JSON):\n{facts.model_dump_json()}"}]}],
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": user_text}]}],
         "generationConfig": {"temperature": 0.2, "maxOutputTokens": MAX_OUTPUT_TOKENS, "responseMimeType": "text/plain"},
     }
+
+
+def request_body(facts: FunnelFacts) -> dict:
+    return body_for(SYSTEM_PROMPT, f"Hechos del embudo (JSON):\n{facts.model_dump_json()}")
 
 
 def extract_text(data: object) -> str:
@@ -82,11 +86,15 @@ class GeminiExplainer:
         self.api_key, self.model, self.client, self.timeout_s = api_key, model, client, timeout_s
 
     async def explain(self, facts: FunnelFacts) -> str:
+        return await self.write(request_body(facts))
+
+    async def write(self, body: dict) -> str:
+        """Una llamada con el cuerpo ya armado (`body_for`). Cualquier falla es ExplanationUnavailable."""
         try:
             async with asyncio.timeout(self.timeout_s):
                 data = await fetch_json(
                     self.client, "POST", ENDPOINT.format(model=self.model), provider=PROVIDER,
-                    json=request_body(facts), headers={"x-goog-api-key": self.api_key}, max_attempts=1,
+                    json=body, headers={"x-goog-api-key": self.api_key}, max_attempts=1,
                 )
         except TimeoutError as exc:
             raise ExplanationUnavailable("tiempo agotado") from exc
