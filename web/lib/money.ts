@@ -10,6 +10,17 @@ export function fmtMinor(minor: number, currency = "USD"): string {
   return `${sign}${currency} ${units}.${cents}`;
 }
 
+const LOCAL_FORMAT = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
+
+/** Monto en la moneda que cargó la persona, con enteros: USD como el resto del sitio; pesos sin centavos y euros o
+ *  reales con coma decimal (como se escriben acá). */
+export function fmtLocal(minor: number, currency: string): string | null {
+  if (!Number.isSafeInteger(minor) || minor < 0) return null;
+  if (currency === "USD") return fmtMinor(minor);
+  const units = LOCAL_FORMAT.format(Math.trunc(minor / 100));
+  return currency === "ARS" ? `ARS ${units}` : `${currency} ${units},${String(minor % 100).padStart(2, "0")}`;
+}
+
 export function toMinor(units: number): number {
   return Math.round(units * 100);
 }

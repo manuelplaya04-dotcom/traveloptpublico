@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import ModeSwitch from "@/components/onboarding/ModeSwitch";
+import { QuickConditions, ServicesSummary } from "@/components/onboarding/QuickExtras";
 import StepDates from "@/components/onboarding/StepDates";
 import StepDestinations from "@/components/onboarding/StepDestinations";
 import ServiceToggles from "@/components/onboarding/ServiceToggles";
@@ -14,17 +15,32 @@ import Button from "@/components/ui/Button";
 import Stepper from "@/components/ui/Stepper";
 import { saveAuditPlan, toPlan, validatePlan, type Draft, type Mode } from "@/lib/audit";
 import type { Constraints, Services } from "@/lib/contracts";
-import { buildTripRequest, initialState, toggleCity, validate, withCities, type CityStop, type OnboardingState, type StepErrors } from "@/lib/onboarding";
+import {
+  buildTripRequest, DEFAULT_CONSTRAINTS, initialState, loadFormPrefs, saveFormPrefs, toggleCity, validate, withCities,
+  type CityStop, type OnboardingState,
+} from "@/lib/onboarding";
 import { COLD_START_AFTER_MS, COLD_START_NOTICE } from "@/lib/format";
 import { createRun, runErrorMessage } from "@/lib/runs";
 
-// "Mejorar mi plan actual" suma una etapa al final: primero se define el viaje (destinos, fechas, viajeros y
-// condiciones, con las mismas validaciones) y recién después se cargan los ítems del plan a auditar.
-const STEPS: Record<Mode, string[]> = {
-  scratch: ["Destinos", "Fechas y viajeros", "Preferencias"],
-  audit: ["Destinos", "Fechas y viajeros", "Preferencias", "Tu plan"],
+// Pasos de cada modo. "Armado rápido" no muestra los controles finos (escalas, horarios, baños, cocina, lluvia): usa
+// las condiciones estándar y avisa si quedaron filtros de "A medida". "Mejorar mi plan actual" suma una etapa al final:
+// primero se define el viaje, con las mismas validaciones, y recién después se cargan los ítems del plan.
+type StepKey = "destinations" | "dates" | "preferences" | "plan";
+const STEPS: Record<Mode, { key: StepKey; label: string }[]> = {
+  quick: [{ key: "destinations", label: "Destinos" }, { key: "dates", label: "Fechas y presupuesto" }],
+  custom: [{ key: "destinations", label: "Destinos" }, { key: "dates", label: "Fechas y viajeros" },
+    { key: "preferences", label: "Preferencias" }],
+  audit: [{ key: "destinations", label: "Destinos" }, { key: "dates", label: "Fechas y viajeros" },
+    { key: "preferences", label: "Preferencias" }, { key: "plan", label: "Tu plan" }],
 };
-const TRIP_STEP_KEYS: (keyof StepErrors)[] = ["destinations", "dates", "preferences"];
+
+function browserStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null; // modo privado o almacenamiento bloqueado
+  }
+}
 
 // Pantalla 2: onboarding en un <dialog> nativo (foco atrapado, Esc cierra, el foco vuelve al CTA).
 export default function OnboardingModal({ session, open, onClose }: { session: number; open: boolean; onClose: () => void }) {
@@ -33,7 +49,7 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
   // Sin fecha al prerenderizar (Next no admite `new Date()` en el build): cada apertura llama a resetState, que pone
   // "hoy" ya en el navegador de la persona.
   const [s, setS] = useState<OnboardingState>(() => initialState(""));
-  const [mode, setMode] = useState<Mode>("scratch");
+  const [mode, setModeState] = useState<Mode>("custom");
   const [items, setItems] = useState<Draft[]>([]);
   const [step, setStep] = useState(0);
   const [shown, setShown] = useState<string[]>([]);
@@ -44,8 +60,11 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
 
   // Vuelve TODO el formulario a su estado inicial: datos (hoy, sin destinos), paso, errores y estado de carga.
   function resetState() {
-    setS(initialState());
-    setMode("scratch");
+    // El modo y la moneda del presupuesto se recuerdan en este navegador; un guardado viejo, parcial o roto vuelve a
+    // los valores por omisión sin romper nada.
+    const prefs = loadFormPrefs(browserStorage());
+    setS(initialState(undefined, { budgetCurrency: prefs.budgetCurrency, budgetScope: prefs.budgetScope }));
+    setModeState(prefs.mode);
     setItems([]);
     setStep(0);
     setShown([]);
@@ -91,13 +110,27 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
   const setTotal = useCallback((totalNights: number) => set({ totalNights }), [set]);
   const setServices = useCallback((services: Services) => set({ services }), [set]);
   const setOptimizeOrder = useCallback((optimizeOrder: boolean) => set({ optimizeOrder }), [set]);
+  const clearFilters = useCallback(() => set({ constraints: DEFAULT_CONSTRAINTS }), [set]);
+  // Cambiar de modo conserva todo el viaje (destinos, viajeros, fechas, presupuesto y filtros): solo cambia qué se ve.
+  const setMode = useCallback((m: Mode) => { setModeState(m); setShown([]); }, []);
+
+  // Recuerda el modo de armado y cómo se expresa el presupuesto (el modo auditoría no: es por plan).
+  useEffect(() => {
+    if (!open) return;
+    const store = browserStorage();
+    const remembered = loadFormPrefs(store);
+    saveFormPrefs(store, { mode: mode === "audit" ? remembered.mode : mode, budgetCurrency: s.budgetCurrency,
+      budgetScope: s.budgetScope });
+  }, [open, mode, s.budgetCurrency, s.budgetScope]);
 
   const steps = STEPS[mode];
-  // Errores de cada paso, en orden: los tres del viaje y, en modo auditoría, el plan.
+  const stepKey = steps[step]?.key ?? "destinations";
+  // Errores de cada paso, en orden. En "Armado rápido" los de preferencias (filtros heredados fuera de rango) se
+  // muestran en el último paso, donde está el aviso para limpiarlos.
   const stepErrors = (): string[][] => {
     const trip = validate(s);
-    const out = TRIP_STEP_KEYS.map((k) => trip[k]);
-    return mode === "audit" ? [...out, validatePlan(items, s.services)] : out;
+    return steps.map(({ key }) => key === "plan" ? validatePlan(items, s.services)
+      : key === "dates" && mode === "quick" ? [...trip.dates, ...trip.preferences] : trip[key]);
   };
 
   function next() {
@@ -167,28 +200,38 @@ export default function OnboardingModal({ session, open, onClose }: { session: n
               <h2 id="onboarding-title" className="font-display text-2xl font-black tracking-tight">
                 {mode === "audit" ? "Mejoremos tu plan" : "Armemos tu viaje"}
               </h2>
-              <p className="mt-1 text-sm text-muted">Paso {step + 1} de {steps.length} · <span className="font-medium text-ink">{steps[step]}</span></p>
+              <p className="mt-1 text-sm text-muted">Paso {step + 1} de {steps.length} · <span className="font-medium text-ink">{steps[step]?.label}</span></p>
             </div>
             <button type="button" aria-label="Cerrar" disabled={busy} onClick={handleClose}
               className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-ink">
               ✕
             </button>
           </div>
-          <div data-tour="stepper"><Stepper steps={steps} current={step} /></div>
+          <div data-tour="stepper"><Stepper steps={steps.map((x) => x.label)} current={step} /></div>
         </header>
 
         <div className="flex-1 overflow-y-auto px-6 py-8 sm:px-8">
-          {step === 0 && (
+          {stepKey === "destinations" && (
             <div className="space-y-8">
               <ModeSwitch value={mode} onChange={setMode} />
-              <ServiceToggles value={s.services} onChange={setServices} />
+              {mode === "quick" ? (
+                <>
+                  <QuickConditions constraints={s.constraints} services={s.services} onClear={clearFilters} showStandard={false} />
+                  <ServicesSummary value={s.services} onChange={setServices} />
+                </>
+              ) : <ServiceToggles value={s.services} onChange={setServices} />}
               <StepDestinations stops={s.cities} totalNights={s.totalNights} optimizeOrder={s.optimizeOrder}
                 onChange={setCities} onToggle={toggle} onTotalChange={setTotal} onOptimizeOrder={setOptimizeOrder} />
             </div>
           )}
-          {step === 1 && <StepDates s={s} set={set} />}
-          {step === 2 && <StepPreferences c={s.constraints} services={s.services} set={setC} />}
-          {step === 3 && mode === "audit" && (
+          {stepKey === "dates" && <StepDates s={s} set={set} />}
+          {stepKey === "dates" && mode === "quick" && (
+            <div className="mt-8">
+              <QuickConditions constraints={s.constraints} services={s.services} onClear={clearFilters} showStandard />
+            </div>
+          )}
+          {stepKey === "preferences" && <StepPreferences c={s.constraints} services={s.services} set={setC} />}
+          {stepKey === "plan" && (
             <StepPlan items={items} setItems={setItems} trip={s} services={s.services}
               requireKitchen={s.constraints.require_kitchen ?? false} />
           )}

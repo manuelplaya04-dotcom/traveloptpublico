@@ -44,7 +44,7 @@ Dado que el orquestador depende de múltiples APIs externas, implementa patrones
 
 ---
 
-## Estado de cumplimiento (revisión 2026-12-19)
+## Estado de cumplimiento (revisión 2026-12-19, decisión 28)
 
 ✅ cumple · ◐ parcial · ☐ pendiente
 
@@ -54,12 +54,12 @@ Dado que el orquestador depende de múltiples APIs externas, implementa patrones
 | 1 | Cuotas y rate limit | ✅ | Auditorías de plan 60/h por usuario (decisión 27). Corridas por usuario, por conexión (IP seudonimizada, decisión 17) y global (Postgres), clima 30/h, n8n con concurrencia, timeout y payload acotados, PostgREST `max_rows` |
 | 1 | XSS y CSP | ✅ | React escapa, `safeHref` único en `web/lib/links.ts` (solo https, sin credenciales, sin dominios reservados de relleno; con tests), CSP con nonce por request y `strict-dynamic`, sin `unsafe-inline` en scripts (decisión 9) |
 | 1 | SSRF con lista blanca | ✅ | `check_egress` en el cliente HTTP del motor, sin redirecciones, URL del motor validada en n8n |
-| 2 | Pydantic en entrada y salida | ✅ | Modelo canónico, `extra="forbid"` en `/v1/runs` y en `/v1/runs/{id}/benchmark` (`Plan`, espejado en zod y probado contra `contracts/Plan.schema.json`). Los contratos exportados se prueban contra los modelos (`test_contracts.py`). `CityPlan.name` con patrón de solo letras (sin marcado), espejado en zod |
+| 2 | Pydantic en entrada y salida | ✅ | Modelo canónico, `extra="forbid"` en `/v1/runs` (incluido el presupuesto cargado, `BudgetInput`) y en `/v1/runs/{id}/benchmark` (`Plan`, espejado en zod y probado contra `contracts/Plan.schema.json`). Los contratos exportados se prueban contra los modelos (`test_contracts.py`). `CityPlan.name` con patrón de solo letras (sin marcado), espejado en zod |
 | 2 | Tipado estático riguroso | ✅ | `mypy` (con plugin de Pydantic y `check_untyped_defs`) sin errores, en el CI y en el gate 3 |
 | 2 | Error Trigger global en n8n | ◐ | WF-02 existe; falta la notificación real (necesita la cuenta de email del proyecto, en el deploy). En producción sin n8n: errores de render del navegador a `client_errors` vía el motor (límite por usuario, retención 30 días) |
 | 2 | Sin credenciales hardcodeadas | ✅ | Almacén de credenciales de n8n, gitleaks en el CI, gate de secretos en el bundle |
 | 2 | Excepciones específicas | ✅ | 5 `except Exception`, todos en bordes que registran y relanzan o en la raíz de tareas de fondo (ver interpretaciones) |
-| 2 | Errores específicos en el frontend | ✅ | `RunRequestError` con mensajes por código y `runErrorMessage` compartido por los 3 botones que crean corridas; un error inesperado se registra con traza y la persona ve un mensaje genérico, sin detalles internos |
+| 2 | Errores específicos en el frontend | ✅ | `RunRequestError` con mensajes por código y `runErrorMessage` compartido por los 3 botones que crean corridas; un error inesperado se registra con traza y la persona ve un mensaje genérico, sin detalles internos. `budget_fx_unavailable` y `budget_out_of_range` con mensaje propio (decisión 28) |
 | 2 | Custom Hooks y Server Components | ◐ | Lógica de negocio en `web/lib/` (funciones puras con tests); carga de datos en `web/hooks/` (`useRun`, `useRunData`). Landing y página legal son Server Components; el planner es cliente por diseño (carrito, Realtime) |
 | 3 | Hash maps en el motor | ✅ | Revisado: el solver indexa vuelos por (origen, destino, fecha), alojamiento por estadía y actividades por ciudad, y memoiza tramos y estadías compartidos entre esqueletos. Los bucles anidados recorren solo aeropuertos × fechas de un tramo (pocas combinaciones) con búsqueda O(1) |
 | 3 | Índices SQL | ✅ | `search_runs (user_id, created_at)`, corridas activas, PK compuestas en ofertas e itinerarios. Revisar al pasar a modo live |
@@ -70,7 +70,7 @@ Dado que el orquestador depende de múltiples APIs externas, implementa patrones
 | 4 | Exponential backoff | ✅ | Reintentos con jitter y respeto de `Retry-After` |
 | 4 | Circuit breaker | ✅ | Por proveedor: se abre tras 5 fallas seguidas (red, timeout, 429, 5xx), 30 s de enfriamiento, prueba semiabierta |
 | 4 | Timeout de 4 s para APIs no críticas | ✅ | `NONCRITICAL_DEADLINE_S=4` para clima y actividades (extracción y "Ver más"); la consulta sigue en segundo plano y calienta el caché |
-| 1 | Cuota de proveedores pagos por uso | ✅ | La auditoría de un plan no consulta proveedores: compara contra las ofertas ya guardadas de la corrida y el plan nunca entra al pedido ni a una clave de caché (decisión 27). SerpApi (vuelos y hoteles, 250/mes): caché primero (30 min / 24 h), tope de búsquedas por corrida, limitador de cuenta compartido y medidor de cuota (`account.json`); agotada, modo histórico o error controlado `quota_exhausted` (decisión 10) |
+| 1 | Cuota de proveedores pagos por uso | ✅ | El presupuesto (monto, moneda, alcance) y el modo del formulario no entran a ninguna clave de caché ni cambian qué se busca; la explicación de "fuera de presupuesto" re-optimiza sobre las ofertas guardadas (decisión 28). La auditoría de un plan no consulta proveedores: compara contra las ofertas ya guardadas de la corrida y el plan nunca entra al pedido ni a una clave de caché (decisión 27). SerpApi (vuelos y hoteles, 250/mes): caché primero (30 min / 24 h), tope de búsquedas por corrida, limitador de cuenta compartido y medidor de cuota (`account.json`); agotada, modo histórico o error controlado `quota_exhausted` (decisión 10) |
 | 1 | SSRF en la web | ✅ | Los links del plan se leen en el navegador, sin pedir nada a la red (`lib/planLink.ts`: solo https público, sin IP literal ni dominios reservados; el motor repite la validación). Los fetch del servidor Next van a hosts fijos (tiles OSM; la cotización del dólar la trae el motor, con su lista blanca) o a una lista cerrada de hosts de fotos (`lib/photo.ts`, sin redirecciones, solo imagen, tamaño máximo) |
 | 4 | Alertas operativas | ✅ | `app/services/alerts.py`: log JSON + webhook asíncrono (secreto, hosts en lista blanca), throttling de 1 aviso por tipo cada 15 min, contexto sin PII |
 | 4 | Degradación elegante | ✅ | Clima o actividades caídos: el motor responde 200, marca `summary.degraded` de forma atómica y el optimizador sigue con vuelos y alojamiento. Advertencias `clima_no_disponible` / `actividades_no_disponibles`, aviso en la interfaz y etiqueta por actividad |
@@ -453,6 +453,61 @@ Dado que el orquestador depende de múltiples APIs externas, implementa patrones
       determinismo, integridad del LLM, API, y las 32+ ciudades del catálogo en USD/ARS/EUR con su regla legal), 78 de la
       web (links, montos, pre-llenado, contrato, catálogo completo) y 4 E2E con axe (Chromium y WebKit), incluido el caso
       golden: ahorro exacto de USD 350.00 y USD 632.50, y re-auditar con penalidad sin crear otra búsqueda.
+28. **"Armado rápido" y "A medida", con presupuesto por alcance y moneda (2026-12-19):** se pidió separar un armado
+    con lo mínimo (ciudades, presupuesto aproximado, fechas) de la personalización fina, conviviendo con "Mejorar mi
+    plan actual".
+    - **Tres modos en un solo grupo de radios** (`ModeSwitch`, flechas y Espacio, foco visible en la tarjeta):
+      *Armado rápido* ("Elegí ciudades, presupuesto aproximado y fechas; el motor arma el viaje."), *A medida* ("Activá
+      filtros y personalización fina (escalas, horarios, alojamientos y reglas).") y *Mejorar mi plan actual*. Los pasos
+      se definen por clave, no por posición: rápido = Destinos + Fechas y presupuesto; a medida = los 3 de siempre;
+      auditoría = a medida + Tu plan.
+    - **A medida es el modo por omisión.** Es el flujo que ya cubrían los E2E (regresión cero); el modo elegido se
+      recuerda en el navegador (`travelopt:onboarding:v1`, validado con zod campo por campo: un guardado viejo, parcial
+      o roto vuelve a A medida / USD / total sin lanzar). La auditoría no se recuerda: es por plan.
+    - **Cambiar de modo no toca los datos:** destinos, noches, viajeros, fechas, presupuesto (monto, moneda y alcance) y
+      filtros siguen iguales. Solo cambia qué se ve.
+    - **Filtros heredados, nunca en silencio.** Si en A medida quedaron condiciones distintas a las de un viaje nuevo
+      (escalas, franja horaria, valijas, baños, cocina, lluvia) y se pasa a Armado rápido, se aplican y se listan en un
+      aviso con **Limpiar filtros** (vuelve a `DEFAULT_CONSTRAINTS`). Solo cuentan los módulos que se cotizan; `null` y
+      `false` son "sin pedir", nunca un filtro. Sin filtros propios, el último paso dice en palabras las condiciones
+      estándar (hasta 1 escala, 1 valija, 2 baños) y que las normas de cada ciudad siempre aplican (regla preventiva 1).
+    - **Pantalla limpia en Armado rápido:** los servicios se resumen en una línea con "Cambiar" (se despliegan los
+      switches; abiertos si no queda ninguno). Plegados no existen en el DOM, así el foco no cae en un control oculto.
+    - **Product Tour:** se saltean los pasos cuyo elemento no se ve (`visibleSteps`: existe y tiene cajas), no solo los
+      que no existen. En Armado rápido el recorrido es de 2 pasos y nunca apunta a los servicios plegados.
+    - **Presupuesto opcional, con alcance y moneda.** Vacío = sin presupuesto (`null`, nunca 0); 0, negativo o no
+      numérico se rechaza con mensaje. Moneda USD, ARS, EUR o BRL; alcance "Total del viaje" o "Por persona".
+      `TripRequest.budget` (`BudgetInput`, `extra="forbid"`) guarda lo que cargó la persona y `budget_minor` pasa a
+      `int | None` (centavos de USD del total; un pedido viejo sin el campo se lee como `None`). USD total manda solo
+      `budget_minor`: el pedido queda idéntico al de siempre (golden y claves de caché sin cambios).
+    - **La conversión se fija una vez, al crear la corrida** (`services/budget.py::resolve_budget`), y se guarda en el
+      pedido: la corrida sigue siendo determinística aunque cambie la cotización. Por persona se multiplica por viajeros
+      en la moneda original y se convierte una sola vez (un solo redondeo half-up). ARS al dólar tarjeta; EUR y BRL al
+      cruce oficial de dolarapi (`/v1/cotizaciones`, mismo host en lista blanca; `CrossRates`, clave de caché `v2`).
+      USD no consulta nada. Sin cotización: 503 `budget_fx_unavailable`; monto fuera de rango: 422
+      `budget_out_of_range`, con mensaje propio en la web. Nunca una tasa inventada.
+    - **En CP-SAT el presupuesto es una referencia blanda, no una restricción:** el objetivo sigue siendo el costo
+      mínimo y ninguna opción se descarta por precio. Después de resolver, `within_budget = budget is None or total <=
+      budget`; si el óptimo se pasa, el estado es `over_budget` con el desvío exacto (óptimo − presupuesto). Como el
+      óptimo es el más barato que cumple las restricciones duras, si él no entra no entra ninguno: un tope duro
+      devolvería "sin resultados" y escondería el precio real.
+    - **Costo cero en proveedores:** el presupuesto no entra a ninguna clave de caché ni cambia qué se busca; cambiar de
+      modo o de moneda no dispara búsquedas. La ventana de fechas sigue acotada (anticipación mínima hoy + 2 días,
+      flexibilidad 0 a 3 días, con la advertencia de que cada día suma búsquedas).
+    - **Explicación de "fuera de presupuesto"** (`explain/budget.py`, `GET /v1/runs/{id}/explanation` con
+      `kind: "budget"`): re-optimiza sobre las ofertas ya guardadas (sin APIs) y calcula hechos exactos: total por módulo
+      (suman el total), y cada ajuste que puede abaratarlo (las mismas palancas del embudo, más "el viaje sin
+      actividades" cuando se cotizan) con su total, ahorro y si entra o cuánto sigue faltando, ordenados por total. El
+      LLM recibe solo esos hechos; `budget_violations` = `common_violations` + `unquoted_mentions` (extraído de
+      `integrity.py`) rechaza cifras o módulos que no estén en los hechos, y si falla queda la plantilla. Trade-off de
+      privacidad: a Gemini no se le manda el monto ni la moneda que cargó la persona, solo el mejor total y el desvío.
+      Caché de hechos `budget-facts-v1` por corrida.
+    - Cobertura: 19 tests del motor (contrato viejo, conversión por alcance y moneda con números exactos, solver sin
+      restricción, desglose, ajustes, integridad del LLM, API con dueño, 409 y 503), 12 unitarios de la web (alcance,
+      moneda, `null` vs 0, filtros heredados, preferencias viejas o rotas, tour) y 6 E2E con axe: cambio de modo con
+      estado y filtros heredados, presupuesto vacío y en cero, presupuesto por persona fuera de alcance (USD 4,000 × 5 vs
+      el óptimo golden USD 20,083.62: desvío y explicación con la misma cifra, USD 83.62), guardado viejo sin modo y tour
+      en Armado rápido.
 
 ---
 
@@ -479,6 +534,8 @@ evita que vuelva. **Antes de cerrar una iteración se leen las reglas de esta ta
 | 14 | 2026-12-18 | Producción entera caída: la página abría pero ninguna búsqueda andaba | Supabase pausó el proyecto gratuito por 7 días sin actividad de su API (las consultas directas del motor a Postgres no cuentan) y el motor se cuelga al arrancar sin base. Coincidió con un incidente de Render en el plan gratuito, que ocultó la causa | `app/api/keepalive` + cron diario en `vercel.json`: lectura mínima por REST; 503 si la base no responde | `keepalive.test.ts` |
 | 15 | 2026-12-19 | Los errores del formulario se anunciaban como una lista rota para lectores de pantalla (axe `listitem`) | `role="alert"` puesto en la `<ul>`: reemplaza el rol de lista y los `<li>` quedan sin padre válido. Ningún E2E corría axe con errores a la vista | `OnboardingModal.tsx`: el rol va en un contenedor y la lista adentro | `audit.spec.ts` (axe con el error de la etapa del plan visible) |
 | 16 | 2026-12-19 | `contracts/TripRequest.schema.json` y `OfferSet.schema.json` no tenían la franja horaria opcional ni los segmentos | Se cambiaron los modelos el 2026-11-19 sin re-exportar; ningún test comparaba el JSON con el modelo | Re-exportados; `export_contracts.MODELS` | `test_contracts.py` |
+
+| 17 | 2026-12-19 | El motor local no arrancaba sin `--reload` en Windows (pool de Postgres agotado a los 10 s) | Sin el recargador, uvicorn usa el `ProactorEventLoop` de Windows, que psycopg no soporta en modo asíncrono | Proceso: arrancar el motor local con el comando documentado (`--reload`) | Regla 4 (manual) |
 
 **Reglas preventivas:**
 1. **Ningún filtro duro invisible.** Toda restricción que descarta opciones tiene que poder verse y cambiarse en la
@@ -509,3 +566,11 @@ evita que vuelva. **Antes de cerrar una iteración se leen las reglas de esta ta
     comparaciones se hacen contra las ofertas ya guardadas; si cambian solo datos de la persona, no hay consulta paga.
 14. **Un modelo del contrato que cambia se re-exporta en el mismo commit** (`uv run python -m scripts.export_contracts`);
     `test_contracts.py` lo exige.
+15. **Un campo nuevo del contrato es opcional con valor por omisión seguro**, y todo lo que se lee del navegador
+    (preferencias, guardados) se valida campo por campo con valor de respaldo: un guardado viejo nunca lanza. `null`
+    ("no lo cargó") y `false`/0 ("lo cargó así") se distinguen siempre.
+16. **El recorrido guiado apunta solo a lo que se ve.** Un elemento plegado u oculto no es un paso; al sumar un modo
+    que esconde controles, se prueba el tour en ese modo.
+17. **En Windows, el motor local se arranca con el comando documentado** (`--reload`: psycopg asíncrono no corre en el
+    `ProactorEventLoop`); los tests de un
+    proveedor con limitador o reintentos anulan `asyncio.sleep` (como `test_fx`), o la suite se cuelga.

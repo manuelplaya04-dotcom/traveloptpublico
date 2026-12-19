@@ -1,11 +1,13 @@
 // Estado del onboarding → TripRequest (contrato del motor). Funciones puras: se testean sin React.
 import { cityByCode, MAX_CITIES, mustDoFor, ORIGINS, sameArea } from "@/lib/cities";
 import {
-  ALL_SERVICES, constraintsSchema, NO_SERVICE_SELECTED, tripRequestSchema, type Constraints, type Services, type TripRequest,
+  ALL_SERVICES, BUDGET_CURRENCIES, BUDGET_SCOPES, constraintsSchema, NO_SERVICE_SELECTED, tripRequestSchema, type BudgetCurrency, type BudgetScope,
+  type Constraints, type Services, type TripRequest,
 } from "@/lib/contracts";
 import { addDays, diffDays, earliestDepart, isIsoDate, MAX_DAYS_AHEAD, MIN_LEAD_DAYS, todayIso } from "@/lib/dates";
 import { fmtDay } from "@/lib/format";
 import demoCase from "@/lib/demo-case.json";
+import { z } from "zod";
 import { minorToUnits, toMinor } from "@/lib/money";
 
 const DEMO: TripRequest = tripRequestSchema.parse(demoCase);
@@ -28,7 +30,9 @@ export type OnboardingState = {
   flexDays: number; // la ida puede correrse hasta N días más tarde (el motor prueba cada día)
   totalNights: number;
   pax: number;
-  budget: number; // USD (unidades); se pasa a centavos al construir el pedido
+  budget: number | null; // en unidades de `budgetCurrency`; null = sin presupuesto (el campo es opcional)
+  budgetCurrency: BudgetCurrency;
+  budgetScope: BudgetScope; // "total" del viaje o "por persona"
   constraints: Constraints;
 };
 
@@ -46,20 +50,23 @@ export const GOLDEN: OnboardingState = {
   flexDays: diffDays(DEMO.first_checkin_from, DEMO.first_checkin_to),
   totalNights: DEMO.total_nights_min,
   pax: DEMO.pax,
-  budget: minorToUnits(DEMO.budget_minor),
+  budget: DEMO.budget_minor === null ? null : minorToUnits(DEMO.budget_minor),
+  budgetCurrency: "USD",
+  budgetScope: "total",
   constraints: DEMO.constraints,
 };
 
 // Un viaje nuevo no trae franja horaria de vuelos: el formulario no la pide, así que no puede filtrar en silencio.
 // (Antes heredaba 6:00 y 23:00 del caso de ejemplo y descartaba vuelos de madrugada "por tu hora mínima".)
-const NEW_TRIP_CONSTRAINTS: Constraints = { ...DEMO.constraints, earliest_departure_hour: null, latest_arrival_hour: null };
+export const DEFAULT_CONSTRAINTS: Constraints = { ...DEMO.constraints, earliest_departure_hour: null, latest_arrival_hour: null };
 
 /** Estado de un viaje nuevo: sin destinos y con la primera noche más cercana que se puede pedir (desde la fecha de la
  * persona, nunca una fija). */
-export function initialState(today = todayIso()): OnboardingState {
+export function initialState(today = todayIso(), prefs: Pick<OnboardingState, "budgetCurrency" | "budgetScope"> =
+  { budgetCurrency: "USD", budgetScope: "total" }): OnboardingState {
   return { services: ALL_SERVICES, origin: DEMO.origin_airports[0], cities: [], optimizeOrder: false,
     departDate: earliestDepart(today), flexDays: 0,
-    totalNights: 7, pax: 2, budget: 5000, constraints: NEW_TRIP_CONSTRAINTS };
+    totalNights: 7, pax: 2, budget: 5000, ...prefs, constraints: DEFAULT_CONSTRAINTS };
 }
 
 export type StepErrors = { destinations: string[]; dates: string[]; preferences: string[] };
@@ -146,7 +153,8 @@ export function validate(s: OnboardingState, today = todayIso()): StepErrors {
   else if (s.departDate > addDays(today, MAX_DAYS_AHEAD)) e.dates.push("Podés planificar hasta 2 años adelante.");
   if (!intIn(s.flexDays, FLEX_DAYS)) e.dates.push(`La flexibilidad va de ${FLEX_DAYS.min} a ${FLEX_DAYS.max} días.`);
   if (!intIn(s.pax, PAX)) e.dates.push(`Entre ${PAX.min} y ${PAX.max} viajeros.`);
-  if (!Number.isFinite(s.budget) || s.budget <= 0) e.dates.push("Indicá un presupuesto mayor a cero.");
+  // Vacío (null) vale: es opcional. Un monto escrito tiene que ser positivo.
+  if (s.budget !== null && (!Number.isFinite(s.budget) || s.budget <= 0)) e.dates.push("Indicá un presupuesto mayor a cero.");
 
   // Preferencias: los topes salen del contrato (constraintsSchema), no se repiten acá.
   const prefs = constraintsSchema.safeParse(s.constraints);
@@ -184,11 +192,100 @@ export function buildTripRequest(s: OnboardingState): TripRequest {
     total_nights_min: s.totalNights,
     total_nights_max: s.totalNights,
     pax: s.pax,
-    budget_minor: toMinor(s.budget),
+    ...budgetFields(s),
     currency: DEMO.currency,
     constraints: s.constraints,
     top_n: DEMO.top_n,
   });
+}
+
+/** Presupuesto del pedido. En "USD total" solo `budget_minor`: el pedido queda idéntico al de siempre (caso golden, cachés).
+ *  En otra moneda o por persona se manda también como lo cargó la persona (`budget`) y el motor lo fija en USD del
+ *  total al crear la corrida; `budget_minor` va solo si ya está en dólares. */
+export function budgetFields(s: Pick<OnboardingState, "budget" | "budgetCurrency" | "budgetScope" | "pax">):
+  Pick<TripRequest, "budget_minor" | "budget"> {
+  if (s.budget === null) return { budget_minor: null };
+  const amount = toMinor(s.budget);
+  if (s.budgetCurrency === "USD" && s.budgetScope === "total") return { budget_minor: amount };
+  const usdTotal = s.budgetScope === "per_person" ? amount * s.pax : amount;
+  return {
+    budget_minor: s.budgetCurrency === "USD" ? usdTotal : null,
+    budget: { amount_minor: amount, currency: s.budgetCurrency, scope: s.budgetScope },
+  };
+}
+
+// ---------------------------------------------------------------- filtros de "A medida"
+
+export type ActiveFilter = { key: keyof Constraints; label: string };
+
+const hourLabel = (h: number) => `${h}:00`;
+
+/** Condiciones que difieren de las de un viaje nuevo, solo de los módulos que se cotizan. En "Armado rápido" no se
+ *  muestran los controles, así que estas se listan con un botón para limpiarlas: nunca se aplican en silencio.
+ *  null y false son "sin pedir" (no un filtro); solo `true` exige cocina. */
+export function activeFilters(c: Constraints, services: Services, base: Constraints = DEFAULT_CONSTRAINTS): ActiveFilter[] {
+  const out: ActiveFilter[] = [];
+  if (services.flights) {
+    if (c.max_stops !== base.max_stops) {
+      out.push({ key: "max_stops", label: c.max_stops === 0 ? "Solo vuelos directos" : `Hasta ${c.max_stops} escalas por tramo` });
+    }
+    if (c.earliest_departure_hour != null) out.push({ key: "earliest_departure_hour", label: `Salir desde las ${hourLabel(c.earliest_departure_hour)}` });
+    if (c.latest_arrival_hour != null) out.push({ key: "latest_arrival_hour", label: `Llegar hasta las ${hourLabel(c.latest_arrival_hour)}` });
+    if (c.checked_bags_per_pax !== base.checked_bags_per_pax) {
+      out.push({ key: "checked_bags_per_pax", label: `${c.checked_bags_per_pax} valijas despachadas por persona` });
+    }
+  }
+  if (services.lodging) {
+    if (c.min_bathrooms !== base.min_bathrooms) out.push({ key: "min_bathrooms", label: `Al menos ${c.min_bathrooms} baños` });
+    if (c.require_kitchen === true) out.push({ key: "require_kitchen", label: "Alojamiento con cocina" });
+  }
+  if (services.activities && c.max_heavy_rain_prob !== base.max_heavy_rain_prob) {
+    out.push({ key: "max_heavy_rain_prob", label: `Lluvia máxima ${Math.round(c.max_heavy_rain_prob * 100)}%` });
+  }
+  return out;
+}
+
+/** Lo que busca "Armado rápido" sin filtros propios: las condiciones de un viaje nuevo, dichas en palabras. */
+export function standardConditions(services: Services, c: Constraints = DEFAULT_CONSTRAINTS): string[] {
+  const out: string[] = [];
+  if (services.flights) {
+    out.push(c.max_stops === 0 ? "solo vuelos directos" : `hasta ${c.max_stops} escala${c.max_stops === 1 ? "" : "s"} por tramo`);
+    out.push(`${c.checked_bags_per_pax} valija despachada por persona`);
+  }
+  if (services.lodging) out.push(`al menos ${c.min_bathrooms} baño${c.min_bathrooms === 1 ? "" : "s"} para el grupo`);
+  return out;
+}
+
+// ---------------------------------------------------------------- preferencias del formulario
+
+export type TripMode = "quick" | "custom";
+export const FORM_PREFS_KEY = "travelopt:onboarding:v1";
+export type FormPrefs = { mode: TripMode; budgetCurrency: BudgetCurrency; budgetScope: BudgetScope };
+
+// Cada campo con su valor por omisión: un guardado viejo, parcial o roto nunca rompe el formulario. "A medida" es el
+// flujo de siempre (decisión 28 de project_guidelines.md).
+const formPrefsSchema = z.object({
+  mode: z.enum(["quick", "custom"]).catch("custom"),
+  budgetCurrency: z.enum(BUDGET_CURRENCIES).catch("USD"),
+  budgetScope: z.enum(BUDGET_SCOPES).catch("total"),
+});
+const DEFAULT_PREFS: FormPrefs = { mode: "custom", budgetCurrency: "USD", budgetScope: "total" };
+
+export function loadFormPrefs(storage: Pick<Storage, "getItem"> | null): FormPrefs {
+  try {
+    const parsed = formPrefsSchema.safeParse(JSON.parse(storage?.getItem(FORM_PREFS_KEY) ?? "{}"));
+    return parsed.success ? parsed.data : DEFAULT_PREFS;
+  } catch {
+    return DEFAULT_PREFS; // JSON roto o almacenamiento bloqueado (modo privado)
+  }
+}
+
+export function saveFormPrefs(storage: Pick<Storage, "setItem"> | null, prefs: FormPrefs): void {
+  try {
+    storage?.setItem(FORM_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // almacenamiento lleno o bloqueado: la próxima vez se abre con los valores por omisión
+  }
 }
 
 /** Días de actividades que pide una selección (día completo = 1, medio día = ½) contra los días disponibles. */

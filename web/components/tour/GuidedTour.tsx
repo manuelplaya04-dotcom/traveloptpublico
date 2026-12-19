@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
-import { hasSeen, markSeen, tourSelector, type Tour, type TourStep } from "@/lib/tour";
+import { hasSeen, markSeen, tourSelector, type Tour, type TourStep, visibleSteps } from "@/lib/tour";
 
 const START_DELAY_MS = 600; // deja que la pantalla termine de acomodarse antes de anclar el primer paso
 const GAP = 10;
@@ -34,7 +34,7 @@ export default function GuidedTour({ tour }: { tour: Tour }) {
     const store = storage();
     if (hasSeen(store, tour.id)) return;
     const timer = window.setTimeout(() => {
-      const steps = tour.steps.filter((s) => document.querySelector(tourSelector(s.target)));
+      const steps = visibleSteps(tour, (target) => document.querySelector(tourSelector(target)));
       if (steps.length === 0) return;
       markSeen(store, tour.id);
       returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;

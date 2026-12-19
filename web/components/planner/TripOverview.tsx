@@ -8,6 +8,7 @@ import { fmtDay } from "@/lib/format";
 import { useMoney } from "@/components/money/MoneyProvider";
 import type { ItineraryRow } from "@/lib/types";
 import Alert from "@/components/ui/Alert";
+import { budgetSummary } from "@/lib/budget";
 
 // Cabecera del resultado: qué viaje es, el mapa del recorrido, el óptimo del motor y las otras combinaciones de
 // fechas que calculó (se puede pasar a cualquiera; cada una tiene su propio carrito).
@@ -25,7 +26,7 @@ export default function TripOverview({ req, its, rank, onRank }: {
     return rc ? [{ code: c, name: cityByCode(c)?.name ?? c, lat: rc.lat, lon: rc.lon }] : [];
   });
   const last = best.stays[best.stays.length - 1];
-  const over = it.total_minor - req.budget_minor;
+  const over = req.budget_minor === null ? 0 : it.total_minor - req.budget_minor;
 
   return (
     <section aria-labelledby="trip-title" className="space-y-6">
@@ -49,6 +50,7 @@ export default function TripOverview({ req, its, rank, onRank }: {
               Por persona: <span data-testid="per-pax">{best.breakdown.per_pax_minor.map((x) => money(x)).join(" / ")}</span>
             </p>
             <ArsTotal totalMinor={it.total_minor} />
+            <BudgetLine req={req} />
             {over > 0 && (
               <div className="mt-3">
                 <Alert tone="warning" compact data-testid="over-budget">Supera el presupuesto por {money(over)}</Alert>
@@ -110,4 +112,11 @@ function TripDates({ best, lastCheckOut }: { best: ItineraryRow["payload"]; last
       ))}
     </dl>
   );
+}
+
+// El presupuesto como lo cargó la persona, si no fue "USD total" (ahí el total ya lo dice todo): así se ve qué se comparó.
+function BudgetLine({ req }: { req: TripRequest }) {
+  const money = useMoney();
+  const text = budgetSummary(req, money);
+  return text ? <p className="mt-2 text-xs text-muted" data-testid="budget-line">{text}</p> : null;
 }

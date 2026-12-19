@@ -51,12 +51,12 @@ async function openPlanStep(page: Page): Promise<Locator> {
   return dialog;
 }
 
-test("el selector de modo se maneja con teclado y volver a 'desde cero' deja el flujo de siempre", async ({ page }) => {
+test("el selector de modo se maneja con teclado y volver a 'A medida' deja el flujo de siempre", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Armamos tu viaje" }).click();
-  const scratch = page.getByRole("radio", { name: /Armar viaje desde cero/ });
-  await expect(scratch).toBeChecked();
-  await scratch.focus();
+  const custom = page.getByRole("radio", { name: /A medida/ });
+  await expect(custom).toBeChecked();
+  await custom.focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("radio", { name: /Mejorar mi plan actual/ })).toBeChecked();
   await expect(page.getByRole("dialog", { name: "Mejoremos tu plan" })).toBeVisible();
@@ -129,7 +129,7 @@ test("auditoría del caso golden: ahorro exacto, y re-auditar con penalidad reut
   await expect(page.getByTestId("audit-item").nth(0)).toHaveAttribute("data-verdict", "keep", { timeout: 60_000 });
 });
 
-test("una búsqueda desde cero no muestra el panel de auditoría", async ({ page }) => {
+test("una búsqueda A medida no muestra el panel de auditoría", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Armamos tu viaje" }).click();
   const dialog = page.getByRole("dialog", { name: "Armemos tu viaje" });

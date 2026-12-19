@@ -6,7 +6,7 @@ import { resetSlot, select, totals, type Cart, type Pick, type Totals } from "@/
 type CartApi = {
   cart: Cart;
   totals: Totals;
-  budgetMinor: number;
+  budgetMinor: number | null; // null: la búsqueda no tiene presupuesto
   choose: (slot: string, pick: Pick) => void;
   reset: (slot?: string) => void; // sin slot: vuelve todo al óptimo
 };
@@ -33,7 +33,7 @@ function load(key: string, allowed: Allowed): Record<string, Pick> {
 }
 
 export function CartProvider({ base, optimal, allowed, budgetMinor, storageKey, children }: {
-  base: Record<string, number>; optimal: Record<string, Pick>; allowed: Allowed; budgetMinor: number; storageKey: string;
+  base: Record<string, number>; optimal: Record<string, Pick>; allowed: Allowed; budgetMinor: number | null; storageKey: string;
   children: ReactNode;
 }) {
   // El carrito se monta solo en el cliente (después de cargar las ofertas), así que se puede leer el storage al

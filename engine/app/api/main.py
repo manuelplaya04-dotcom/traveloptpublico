@@ -29,6 +29,7 @@ from app.benchmark.models import Plan
 from app.benchmark.service import plan_fx, run_benchmark
 from app.domain.legal import LegalRules
 from app.domain.models import CASE_KEY_PATTERN, TripRequest
+from app.explain.budget import explain_budget
 from app.explain.gemini import GeminiExplainer
 from app.explain.service import explain as explain_run
 from app.optimizer.skeletons import plan_for
@@ -44,6 +45,7 @@ from app.repo.base import NON_TERMINAL, RateLimited, Repository, RunLimits, RunR
 from app.repo.memory import MemoryRepository
 from app.services.cache import MemoryCache
 from app.services.fx import ars_rates
+from app.services.budget import BudgetFxUnavailable, BudgetOutOfRange, resolve_budget
 from app.services.http import CircuitOpen, RequestStats, UpstreamError
 from app.services import alerts
 from app.services.alerts import counts as alert_counts
@@ -249,8 +251,14 @@ async def _create(request: Request, body: CreateRunIn, repo: Repository) -> dict
     # un motor anterior la ignora, así web y motor se pueden desplegar en cualquier orden. Con otro formato, se ignora.
     raw_key = request.headers.get("X-Client-Key", "")
     client_key = raw_key if CLIENT_KEY.fullmatch(raw_key) else None
+    try:  # el presupuesto en la moneda de la persona se fija en USD una sola vez, acá
+        trip = await resolve_budget(body.trip_request, request.app.state.http, request.app.state.cache)
+    except BudgetFxUnavailable as exc:
+        raise HTTPException(503, {"code": "budget_fx_unavailable", "currency": str(exc)}) from exc
+    except BudgetOutOfRange as exc:
+        raise HTTPException(422, {"code": "budget_out_of_range"}) from exc
     try:
-        run_id = await repo.create_run(body.trip_request, mode, user_id, limits, client_key)
+        run_id = await repo.create_run(trip, mode, user_id, limits, client_key)
     except RateLimited as exc:
         raise HTTPException(429, {"code": "rate_limited", "scope": exc.scope, **exc.counts},
                             headers={"Retry-After": "60"}) from exc
@@ -621,11 +629,20 @@ async def share_run(run_id: UUID, body: ShareIn, repo: Repository = Depends(repo
 
 @app.get("/v1/runs/{run_id}/explanation", dependencies=[Depends(require_key)])
 async def run_explanation(run_id: UUID, uid: UUID, request: Request, repo: Repository = Depends(repo_dep)):
-    """Por qué una búsqueda no tiene resultados, en palabras (solo su dueño). Siempre responde 200 con un texto: si el
-    LLM no está configurado o falla, la explicación por reglas; nunca un error hacia la persona."""
+    """Por qué una búsqueda no tiene resultados, o por qué el viaje más barato no entra en el presupuesto y qué ajuste
+    lo destraba (solo su dueño). Responde 200 con un texto: si el LLM no está configurado o falla, la explicación por
+    reglas; nunca un error hacia la persona."""
     run = await repo.get_run(str(run_id))
     if run is None or run.user_id != str(uid):
         raise HTTPException(404, {"code": "run_not_found"})
+    summary = run.summary or {}
+    if run.status == "done" and summary.get("result_status") == "over_budget":
+        budget = await explain_budget(str(run.id), effective_request(run.request, run.summary), summary,
+                                      lambda: repo.load_offers(run.id), request.app.state.cache,
+                                      request.app.state.optimize_slots, _explainer(request))
+        if budget is None:  # el pedido guardado ya no muestra el desvío: no hay nada que afirmar
+            raise HTTPException(409, {"code": "invalid_state", "status": run.status})
+        return {**budget.model_dump(mode="json"), "kind": "budget"}
     if run.status != "infeasible":
         raise HTTPException(409, {"code": "invalid_state", "status": run.status})
     out = await explain_run(str(run.id), effective_request(run.request, run.summary), run.summary or {},
@@ -694,7 +711,7 @@ async def get_shared(token: UUID, repo: Repository = Depends(repo_dep)):
     run = await repo.get_run(run_id) if run_id else None
     if run is None:
         raise HTTPException(404, {"code": "share_not_found"})
-    request = run.request.model_dump(mode="json", exclude={"budget_minor", "case_key"})
+    request = run.request.model_dump(mode="json", exclude={"budget_minor", "budget", "case_key"})
     return {"status": run.status, "request": request, "itineraries": await repo.get_itineraries(run.id)}
 
 

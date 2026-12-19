@@ -10,8 +10,9 @@ convierte en el navegador lo que ya tiene en dólares.
 - **Degradación elegante (norma 4):** si la API falla o responde otra cosa, se sirve la última cotización guardada de
   hasta 24 h, marcada `stale`; si no hay, `None` y la web muestra USD con un aviso. Nunca se inventa una cotización.
 - **Sin flotantes:** la cotización viaja como centavos de peso por dólar (`int`), así la web convierte con enteros.
-- **Euro (modo "Mejorar mi plan actual"):** el plan de la persona puede venir en euros. El cruce sale de la misma fuente
-  (euro oficial / dólar oficial, `/v1/cotizaciones`) en partes por millón (`int`), con la misma caché y degradación.
+- **Euro y real (plan a auditar y presupuesto):** un plan puede venir en euros y un presupuesto en euros o reales. El
+  cruce sale de la misma fuente (moneda oficial / dólar oficial, `/v1/cotizaciones`) en partes por millón (`int`), con
+  la misma caché y degradación. Pesos, siempre al dólar tarjeta: es lo que rinde un peso al pagar afuera.
 """
 from __future__ import annotations
 
@@ -31,7 +32,7 @@ TTL_S = 30 * 60
 STALE_MAX = timedelta(hours=24)
 KEY = cache_key(PROVIDER, URL, {})
 QUOTES_URL = "https://dolarapi.com/v1/cotizaciones"
-QUOTES_KEY = cache_key(PROVIDER, QUOTES_URL, {})
+QUOTES_KEY = cache_key(PROVIDER, QUOTES_URL, {"v": 2})  # v2: euro y real (antes solo euro)
 PPM = 1_000_000
 
 
@@ -113,30 +114,42 @@ class _Quote(BaseModel):
 _QUOTES: TypeAdapter[list[_Quote]] = TypeAdapter(list[_Quote])
 
 
-class EurRate(BaseModel):
-    eur_usd_ppm: int = Field(gt=0)  # dólares por euro, en partes por millón (1,0535 -> 1053500)
+class CrossRates(BaseModel):
+    """Dólares por unidad de cada moneda, en partes por millón (1,0535 -> 1053500). `None` si la fuente no la trajo."""
+    eur_usd_ppm: int | None = Field(default=None, gt=0)
+    brl_usd_ppm: int | None = Field(default=None, gt=0)
     fetched_at: datetime
     stale: bool
 
 
-def pick_eur(payload: object) -> dict:
-    """Cruce euro/dólar con las cotizaciones oficiales de la misma fuente. Sin alguna de las dos, error."""
+CROSSED = {"EUR": "eur_usd_ppm", "BRL": "brl_usd_ppm"}
+
+
+def pick_cross(payload: object) -> dict:
+    """Cruces contra el dólar con las cotizaciones oficiales de la misma fuente. Sin dólar oficial, o sin ninguna de
+    las monedas cruzadas, error: una moneda que falta queda en `None`, nunca con una tasa supuesta."""
     try:
         quotes = {(q.moneda, q.casa): q for q in _QUOTES.validate_python(payload)}
     except ValidationError as exc:
         raise FxPayloadError(PROVIDER, None, "formato inesperado") from exc
-    eur, usd = quotes.get(("EUR", "oficial")), quotes.get(("USD", "oficial"))
-    if eur is None or usd is None:
-        raise FxPayloadError(PROVIDER, None, "faltan euro o dólar oficial")
-    return {"eur_usd_ppm": int((eur.venta / usd.venta * PPM).quantize(Decimal(1), rounding=ROUND_HALF_UP))}
+    usd = quotes.get(("USD", "oficial"))
+    if usd is None:
+        raise FxPayloadError(PROVIDER, None, "falta el dólar oficial")
+    out: dict[str, int | None] = {}
+    for code, field in CROSSED.items():
+        q = quotes.get((code, "oficial"))
+        out[field] = int((q.venta / usd.venta * PPM).quantize(Decimal(1), rounding=ROUND_HALF_UP)) if q else None
+    if all(v is None for v in out.values()):
+        raise FxPayloadError(PROVIDER, None, "faltan euro y real oficiales")
+    return out
 
 
-async def eur_usd(client: httpx.AsyncClient, cache: Cache, now: datetime | None = None) -> EurRate | None:
-    got = await _fresh_or_stale(client, cache, QUOTES_KEY, QUOTES_URL, pick_eur, now)
+async def cross_rates(client: httpx.AsyncClient, cache: Cache, now: datetime | None = None) -> CrossRates | None:
+    got = await _fresh_or_stale(client, cache, QUOTES_KEY, QUOTES_URL, pick_cross, now)
     if got is None:
         return None
     value, fetched_at, stale = got
-    return EurRate.model_validate({**value, "fetched_at": fetched_at, "stale": stale})
+    return CrossRates.model_validate({**value, "fetched_at": fetched_at, "stale": stale})
 
 
 def half_up_div(num: int, den: int) -> int:
@@ -144,7 +157,8 @@ def half_up_div(num: int, den: int) -> int:
     return (2 * num + den) // (2 * den)
 
 
-def to_usd_minor(amount_minor: int, currency: str, ars_cents_per_usd: int | None, eur_usd_ppm: int | None) -> int | None:
+def to_usd_minor(amount_minor: int, currency: str, ars_cents_per_usd: int | None, eur_usd_ppm: int | None,
+                 brl_usd_ppm: int | None = None) -> int | None:
     """Monto en centavos de su moneda -> centavos de USD, con enteros. None si falta la cotización: nunca se inventa."""
     if currency == "USD":
         return amount_minor
@@ -152,4 +166,6 @@ def to_usd_minor(amount_minor: int, currency: str, ars_cents_per_usd: int | None
         return None if ars_cents_per_usd is None else half_up_div(amount_minor * 100, ars_cents_per_usd)
     if currency == "EUR":
         return None if eur_usd_ppm is None else half_up_div(amount_minor * eur_usd_ppm, PPM)
+    if currency == "BRL":
+        return None if brl_usd_ppm is None else half_up_div(amount_minor * brl_usd_ppm, PPM)
     return None

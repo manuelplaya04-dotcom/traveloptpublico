@@ -38,6 +38,19 @@ export const servicesSchema = z.strictObject({ flights: z.boolean(), lodging: z.
   .refine((s) => s.flights || s.lodging || s.activities, { message: NO_SERVICE_SELECTED });
 export type Services = z.infer<typeof servicesSchema>;
 
+export const BUDGET_CURRENCIES = ["USD", "ARS", "EUR", "BRL"] as const;
+export type BudgetCurrency = (typeof BUDGET_CURRENCIES)[number];
+export const BUDGET_SCOPES = ["total", "per_person"] as const;
+export type BudgetScope = (typeof BUDGET_SCOPES)[number];
+
+// El presupuesto como lo cargó la persona; el motor lo fija en centavos de USD del total (`budget_minor`) al crear la
+// corrida (espejo de BudgetInput en engine/app/domain/models.py).
+export const budgetInputSchema = z.strictObject({
+  amount_minor: z.number().int().min(1).max(10 ** 13),
+  currency: z.enum(BUDGET_CURRENCIES),
+  scope: z.enum(BUDGET_SCOPES),
+});
+
 export const tripRequestSchema = z.object({
   // espejo de engine/app/domain/models.py::CASE_KEY_PATTERN (otro runtime)
   case_key: z.string().regex(/^[a-z0-9_]{1,64}$/).nullable(),
@@ -51,7 +64,10 @@ export const tripRequestSchema = z.object({
   total_nights_min: z.number().int().min(1).max(60),
   total_nights_max: z.number().int().min(1).max(60),
   pax: z.number().int().min(1).max(9),
-  budget_minor: z.number().int().min(0).max(10 ** 10),
+  // null: sin presupuesto. Las corridas guardadas antes del presupuesto opcional siempre lo traen; un link compartido no.
+  budget_minor: z.number().int().min(0).max(10 ** 10).nullable().default(null),
+  // solo si no es "USD total" (ahí `budget_minor` ya lo dice todo y el pedido queda igual que antes)
+  budget: budgetInputSchema.nullable().optional(),
   currency: z.literal("USD"),
   constraints: constraintsSchema,
   top_n: z.number().int().min(1).max(10),

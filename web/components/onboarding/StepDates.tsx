@@ -1,3 +1,4 @@
+import BudgetField from "@/components/onboarding/BudgetField";
 import NumberField from "@/components/ui/NumberField";
 import { cityByCode, ORIGINS } from "@/lib/cities";
 import { addDays, earliestDepart, MAX_DAYS_AHEAD, todayIso } from "@/lib/dates";
@@ -56,10 +57,11 @@ export default function StepDates({ s, set }: { s: OnboardingState; set: (patch:
 
       <div className="grid gap-4 sm:grid-cols-3">
         <NumberField label="Flexibilidad de ida (días)" value={s.flexDays} min={FLEX_DAYS.min} max={FLEX_DAYS.max}
-          hint={back && s.flexDays > 0 ? `Probamos salir hasta el ${fmtDay(addDays(s.departDate, s.flexDays))}` : "0 = fecha exacta"}
+          hint={back && s.flexDays > 0 ? `Probamos salir hasta el ${fmtDay(addDays(s.departDate, s.flexDays))}`
+            : `0 = fecha exacta. Hasta ${FLEX_DAYS.max}: cada día suma búsquedas.`}
           onChange={(v) => set({ flexDays: v })} />
         <NumberField label="Viajeros" value={s.pax} min={PAX.min} max={PAX.max} onChange={(v) => set({ pax: v })} />
-        <NumberField label="Presupuesto total (USD)" value={s.budget} min={0} step={100} onChange={(v) => set({ budget: v })} />
+        <BudgetField amount={s.budget} currency={s.budgetCurrency} scope={s.budgetScope} pax={s.pax} onChange={set} />
       </div>
     </div>
   );

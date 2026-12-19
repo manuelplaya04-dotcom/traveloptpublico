@@ -11,6 +11,7 @@ los mismos hechos. Es un control conservador: puede rechazar un texto correcto, 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 from app.explain.facts import MODULES, FunnelFacts
 
@@ -66,10 +67,13 @@ def violations(text: str, facts: FunnelFacts) -> list[str]:
     problems = common_violations(text, facts.model_dump_json())
     if not facts.relaxations and _ALTERNATIVES.search(text):
         problems.append("habla de alternativas sin que se haya calculado ninguna")
-    for module, words in _MODULE_WORDS.items():
-        if module not in facts.quoted and words.search(text):
-            problems.append(f"menciona un módulo no cotizado: {module}")
-    return problems
+    return problems + unquoted_mentions(text, facts.quoted)
+
+
+def unquoted_mentions(text: str, quoted: Sequence[str]) -> list[str]:
+    """Un módulo que no se cotizó (la persona ya lo tiene resuelto) no puede aparecer en el texto."""
+    return [f"menciona un módulo no cotizado: {m}" for m, words in _MODULE_WORDS.items()
+            if m not in quoted and words.search(text)]
 
 
 def _join(items: list[str]) -> str:

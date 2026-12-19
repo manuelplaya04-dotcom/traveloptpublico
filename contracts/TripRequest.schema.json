@@ -1,5 +1,42 @@
 {
   "$defs": {
+    "BudgetInput": {
+      "additionalProperties": false,
+      "description": "El presupuesto tal como lo cargó la persona. El motor lo pasa a centavos de USD del total del viaje\n(`TripRequest.budget_minor`) al crear la corrida; este dato queda solo para mostrarlo.",
+      "properties": {
+        "amount_minor": {
+          "exclusiveMinimum": 0,
+          "maximum": 10000000000000,
+          "title": "Amount Minor",
+          "type": "integer"
+        },
+        "currency": {
+          "default": "USD",
+          "enum": [
+            "USD",
+            "ARS",
+            "EUR",
+            "BRL"
+          ],
+          "title": "Currency",
+          "type": "string"
+        },
+        "scope": {
+          "default": "total",
+          "enum": [
+            "total",
+            "per_person"
+          ],
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount_minor"
+      ],
+      "title": "BudgetInput",
+      "type": "object"
+    },
     "CityPlan": {
       "properties": {
         "code": {
@@ -265,10 +302,29 @@
       "type": "integer"
     },
     "budget_minor": {
-      "maximum": 10000000000,
-      "minimum": 0,
-      "title": "Budget Minor",
-      "type": "integer"
+      "anyOf": [
+        {
+          "maximum": 10000000000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Budget Minor"
+    },
+    "budget": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BudgetInput"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "currency": {
       "const": "USD",
@@ -307,8 +363,7 @@
     "first_checkin_to",
     "total_nights_min",
     "total_nights_max",
-    "pax",
-    "budget_minor"
+    "pax"
   ],
   "title": "TripRequest",
   "type": "object"

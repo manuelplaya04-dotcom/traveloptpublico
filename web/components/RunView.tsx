@@ -97,6 +97,13 @@ export default function RunView({ runId }: { runId: string }) {
         </Alert>
       )}
 
+      {run.status === "done" && s.result_status === "over_budget" && (
+        <Alert tone="warning" role="status" data-testid="budget-section">
+          <p>Ninguna combinación entra en tu presupuesto. Te mostramos igual la más barata y qué cambio la haría entrar.</p>
+          <FunnelExplanation runId={runId} kind="budget" />
+        </Alert>
+      )}
+
       {narrowedNotice(s.quota_narrowed) && (
         <Alert tone="warning" role="status" compact data-testid="narrowed-notice">{narrowedNotice(s.quota_narrowed)}</Alert>
       )}

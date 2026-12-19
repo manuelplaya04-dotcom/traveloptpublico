@@ -27,6 +27,8 @@ const MESSAGES: Record<string, string> = {
   invalid_request: "Algunos datos del viaje no son válidos. Revisá el formulario.",
   depart_too_soon: "La primera noche tiene que ser dentro de 2 días o más: antes casi no quedan vuelos ni lugar. Elegí otra fecha.",
   no_session: "Tu sesión venció. Recargá la página y volvé a intentar.",
+  budget_fx_unavailable: "No pudimos pasar tu presupuesto a dólares ahora. Cargalo en USD o probá en unos minutos.",
+  budget_out_of_range: "El presupuesto es más alto de lo que podemos comparar. Revisá el monto.",
   empty_response: "El servidor respondió sin crear la búsqueda. Probá de nuevo.",
   cancelled: "Búsqueda cancelada.",
 };

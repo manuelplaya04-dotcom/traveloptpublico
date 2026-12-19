@@ -12,7 +12,7 @@ from app.domain.legal import LegalRules
 from app.domain.models import OfferSet, TripRequest
 from app.explain.gemini import GeminiExplainer
 from app.services.cache import Cache
-from app.services.fx import ars_rates, eur_usd
+from app.services.fx import ars_rates, cross_rates
 
 
 async def plan_fx(plan: Plan, client: httpx.AsyncClient, cache: Cache) -> FxUsed | None:
@@ -26,7 +26,7 @@ async def plan_fx(plan: Plan, client: httpx.AsyncClient, cache: Cache) -> FxUsed
         return None
 
     ars, eur = await asyncio.gather(ars_rates(client, cache) if "ARS" in currencies else nothing(),
-                                    eur_usd(client, cache) if "EUR" in currencies else nothing())
+                                    cross_rates(client, cache) if "EUR" in currencies else nothing())
     return FxUsed(ars_cents_per_usd=ars.tarjeta.cents_per_usd if ars else None,
                   eur_usd_ppm=eur.eur_usd_ppm if eur else None,
                   stale=bool((ars and ars.stale) or (eur and eur.stale)))

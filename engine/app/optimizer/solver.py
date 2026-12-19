@@ -169,7 +169,9 @@ def optimize(req: TripRequest, offers: OfferSet, engine: Engine = "cpsat",
         total = sum(f.cost_minor for f in flights) + sum(
             (p.lodging.cost_minor if p.lodging else 0) + p.activities.cost_minor + p.transport_cost_minor for p in plans
         )
-        feasible.append(Itinerary(0, s, flights, plans, total, total <= req.budget_minor))
+        # El presupuesto NO es una restricción del modelo: ninguna opción se descarta por precio (el objetivo ya es el
+        # costo mínimo). Solo marca si el itinerario entra; sin presupuesto, todos entran.
+        feasible.append(Itinerary(0, s, flights, plans, total, req.budget_minor is None or total <= req.budget_minor))
 
     feasible.sort(key=lambda it: (it.total_minor, it.skeleton.id))
     top = feasible[: req.top_n]
@@ -181,7 +183,8 @@ def optimize(req: TripRequest, offers: OfferSet, engine: Engine = "cpsat",
     elif top[0].within_budget:
         status, gap = "ok", 0
     else:
-        status, gap = "over_budget", top[0].total_minor - req.budget_minor
+        # el óptimo es el más barato que cumple todo: si él no entra, ninguno entra, y la diferencia es exacta
+        status, gap = "over_budget", top[0].total_minor - (req.budget_minor or 0)
 
     subproblems = [v for v in (*lodging_memo.values(), *act_memo.values()) if v is not None]
     stats = {

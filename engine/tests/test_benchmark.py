@@ -20,7 +20,7 @@ from app.optimizer.skeletons import build_query_plan, generate_skeletons
 from app.providers.base import collect_offers
 from app.providers.synthetic import SyntheticProvider
 from app.services.cache import MemoryCache
-from app.services.fx import half_up_div, pick_eur, to_usd_minor
+from app.services.fx import half_up_div, pick_cross, to_usd_minor
 
 TRIP = json.loads((Path(__file__).parents[1] / "fixtures/orlando_nyc_5pax/trip_request.json").read_text("utf-8"))
 
@@ -176,8 +176,9 @@ def test_conversion_entera_half_up():
     assert to_usd_minor(150_000_00, "ARS", 1_650_00, None) == half_up_div(150_000_00 * 100, 1_650_00) == 9_091
     assert to_usd_minor(1_000_00, "EUR", None, 1_053_500) == 105_350
     assert to_usd_minor(1_00, "ARS", None, None) is None  # sin cotización: nunca se inventa
-    assert pick_eur([{"moneda": "USD", "casa": "oficial", "venta": 1650}, {"moneda": "EUR", "casa": "oficial",
-                                                                        "venta": 1738.3296}]) == {"eur_usd_ppm": 1053533}
+    assert pick_cross([{"moneda": "USD", "casa": "oficial", "venta": 1650}, {"moneda": "EUR", "casa": "oficial",
+                                                                          "venta": 1738.3296}]) == {
+        "eur_usd_ppm": 1053533, "brl_usd_ppm": None}
 
 
 def test_plan_en_pesos_y_euros_se_compara_en_dolares_y_conserva_la_moneda_original(req, offers):

@@ -107,6 +107,18 @@ class Services(BaseModel):
         return self
 
 
+BudgetCurrency = Literal["USD", "ARS", "EUR", "BRL"]
+
+
+class BudgetInput(BaseModel):
+    """El presupuesto tal como lo cargó la persona. El motor lo pasa a centavos de USD del total del viaje
+    (`TripRequest.budget_minor`) al crear la corrida; este dato queda solo para mostrarlo."""
+    model_config = ConfigDict(extra="forbid")
+    amount_minor: int = Field(gt=0, le=10**13)  # centavos de su moneda (ARS llega a cifras grandes)
+    currency: BudgetCurrency = "USD"
+    scope: Literal["total", "per_person"] = "total"
+
+
 class TripRequest(BaseModel):
     case_key: CaseKey | None = None
     # aeropuertos de salida: obligatorios solo si se cotizan vuelos
@@ -119,7 +131,10 @@ class TripRequest(BaseModel):
     total_nights_min: int = Field(ge=1, le=60)
     total_nights_max: int = Field(ge=1, le=60)
     pax: int = Field(ge=1, le=9)
-    budget_minor: int = Field(ge=0, le=10**10)
+    # Total del viaje en centavos de USD. Referencia blanda: el optimizador busca el más barato igual y, si no entra,
+    # informa cuánto se pasa (`over_budget`). `None`: sin presupuesto (pedido nuevo sin dato, o guardado sin el campo).
+    budget_minor: int | None = Field(default=None, ge=0, le=10**10)
+    budget: BudgetInput | None = None
     currency: Literal["USD"] = "USD"
     constraints: Constraints = Constraints()
     top_n: int = Field(3, ge=1, le=10)

@@ -13,7 +13,7 @@ export default function SubtotalDock() {
   const money = useMoney(); // precios en la moneda elegida (USD o pesos)
   const { totals: t, budgetMinor, reset } = useCart();
   const [open, setOpen] = useState(false);
-  const left = budgetMinor - t.totalMinor;
+  const left = budgetMinor === null ? null : budgetMinor - t.totalMinor; // sin presupuesto no hay "te quedan"
 
   return (
     <aside
@@ -42,11 +42,13 @@ export default function SubtotalDock() {
             </div>
           ))}
         </dl>
-        <p className={`mt-4 flex items-center gap-2 text-sm ${left >= 0 ? "text-white/70" : "rounded-xl bg-amber-400/15 px-3 py-2 font-semibold text-amber-300"}`}
-          role={left < 0 ? "status" : undefined}>
-          {left < 0 && <AlertIcon tone="warning" className="size-4" />}
-          {left >= 0 ? `Te quedan ${money(left)} del presupuesto` : `Excede el presupuesto por ${money(-left)}`}
-        </p>
+        {left !== null && (
+          <p className={`mt-4 flex items-center gap-2 text-sm ${left >= 0 ? "text-white/70" : "rounded-xl bg-amber-400/15 px-3 py-2 font-semibold text-amber-300"}`}
+            role={left < 0 ? "status" : undefined}>
+            {left < 0 && <AlertIcon tone="warning" className="size-4" />}
+            {left >= 0 ? `Te quedan ${money(left)} del presupuesto` : `Excede el presupuesto por ${money(-left)}`}
+          </p>
+        )}
         {t.changed > 0 && (
           <button type="button" onClick={() => reset()}
             className="mt-4 w-full rounded-full bg-white/10 py-2 text-sm font-semibold hover:bg-white/20">

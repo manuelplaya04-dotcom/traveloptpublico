@@ -33,6 +33,15 @@ export function markSeen(store: WriteStore | null, id: string): void {
 
 export const tourSelector = (target: string) => `[data-tour="${CSS.escape(target)}"]`;
 
+/** Pasos cuyo elemento existe y se ve: uno plegado u oculto (`hidden`, `display: none`, sin cajas) se saltea en vez de
+ *  apuntar a la nada. En "Armado rápido" los switches de servicios están plegados. */
+export function visibleSteps(tour: Tour, find: (target: string) => Element | null): TourStep[] {
+  return tour.steps.filter((s) => {
+    const el = find(s.target);
+    return el !== null && el.getClientRects().length > 0;
+  });
+}
+
 export const ONBOARDING_TOUR: Tour = {
   id: "onboarding",
   steps: [
@@ -40,8 +49,8 @@ export const ONBOARDING_TOUR: Tour = {
       body: "Desactivá acá lo que ya resolviste: no lo buscamos ni lo sumamos al total, y optimizamos el resto." },
     { target: "destinations", title: "Elegí tus destinos",
       body: "Buscá hasta 4 ciudades en el orden en que las vas a visitar y repartí las noches entre ellas." },
-    { target: "stepper", title: "Tres pasos y listo",
-      body: "Destinos, fechas y lo que no negociás. Si ninguna opción cumple, te explicamos qué condición la dejó afuera." },
+    { target: "stepper", title: "Paso a paso",
+      body: "Acá ves en qué paso estás. Si ninguna opción cumple lo que pediste, te explicamos qué condición la dejó afuera." },
   ],
 };
 

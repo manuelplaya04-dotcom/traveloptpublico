@@ -41,7 +41,7 @@ export default function Checkout({ best, req, legs, options, transport }: {
   const roles = new Map(flights.flatMap((f, i) => (f ? [[f.offer.id, legRole(legs[i])] as const] : [])));
   const r = rubros(t, legs,(l) => flights[legs.indexOf(l)]?.costMinor ?? 0, req.services);
   const perPax = splitPerPax(t.totalMinor, req.pax);
-  const over = t.totalMinor - budgetMinor;
+  const over = budgetMinor === null ? 0 : t.totalMinor - budgetMinor;
 
   const links: Link[] = [
     ...flights.flatMap((f) => (f ? [{ label: `Vuelo ${f.offer.origin}→${f.offer.destination} · ${airlineLabel(f.offer)}`, href: safeHref(f.offer.deeplink) }] : [])),

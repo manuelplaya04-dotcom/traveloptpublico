@@ -1,3 +1,4 @@
+import { fmtLocal } from "@/lib/money";
 // "Mejorar mi plan actual": borradores de los ítems del plan, su conversión al contrato del motor
 // (engine/app/benchmark/models.py) y la validación del reporte. Funciones puras: se testean sin React.
 import { z } from "zod";
@@ -6,7 +7,8 @@ import { addDays, isIsoDate } from "@/lib/dates";
 import type { OnboardingState } from "@/lib/onboarding";
 import { parsePlanLink, publicHttpsUrl, type LinkFields, type PlanKind } from "@/lib/planLink";
 
-export type Mode = "scratch" | "audit";
+// Modos del formulario: "Armado rápido", "A medida" (el flujo de siempre) y "Mejorar mi plan actual".
+export type Mode = "quick" | "custom" | "audit";
 export const CURRENCIES = ["USD", "ARS", "EUR"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 export type ItemStatus = "watching" | "booked";
@@ -285,9 +287,6 @@ export const MISSING_LABEL: Record<string, string> = {
 };
 
 /** Precio en su moneda original, solo con enteros (ARS 1.234.567 · EUR 1.234,56). null para USD: ya se muestra. */
-const GROUPED = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
 export function fmtOriginal(minorValue: number, currency: Currency): string | null {
-  if (currency === "USD" || !Number.isSafeInteger(minorValue)) return null;
-  const units = GROUPED.format(Math.trunc(minorValue / 100));
-  return currency === "ARS" ? `ARS ${units}` : `EUR ${units},${String(minorValue % 100).padStart(2, "0")}`;
+  return currency === "USD" ? null : fmtLocal(minorValue, currency);
 }

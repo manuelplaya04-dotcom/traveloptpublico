@@ -7,7 +7,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Los contrafactuales corren el optimizador; con el motor en frío puede tardar.
 export const maxDuration = 60;
 
-// GET /api/explanation?runId=… → por qué una búsqueda no tiene resultados, en palabras (vía motor; solo corridas
+// GET /api/explanation?runId=… → por qué una búsqueda no tiene resultados o no entra en el presupuesto, en palabras
+// (vía motor; solo corridas
 // propias: el uid sale de la sesión verificada).
 export async function GET(req: Request) {
   const supabase = await createClient();
